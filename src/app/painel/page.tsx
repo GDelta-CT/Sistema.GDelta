@@ -31,6 +31,7 @@ import { sair as sairSessao } from '@/lib/demo/session';
 import { BrandMark } from '@/components/brand';
 import { PainelSkeleton } from '@/components/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
+import { OnboardingPrimeirosPassos } from '@/components/onboarding-primeiros-passos';
 
 type Estado = 'carregando' | 'pronto';
 type Oficina = { id: string; nome: string };
@@ -209,6 +210,8 @@ export default function PainelPage() {
           Sair
         </button>
       </header>
+
+      <OnboardingPrimeirosPassos />
 
       <nav aria-label="Navegação do painel" className="mb-8">
         <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
