@@ -1,7 +1,14 @@
 # GDelta — Sistema · Backlog
 
 > Fontes: roadmap (Marcos 1–3), awwwards-judge, Diretriz V3 (Pátio/IEO/ROI), inteligência competitiva ([Cília](research/cilia/cilia-pesquisa-mercado.md) · [Sigma](research/sigma/sigma-pesquisa-mercado.md) · [Battlecard](research/battlecard-gdelta-sigma-cilia.md)) e GTM ([pricing + validação](gtm/pricing-e-validacao.md)).
-> Atualizado: jun/2026.
+> Atualizado: 12/jul/2026.
+
+## 🏁 MARCO — 12/jul/2026: sistema REAL vivo (MVP degrau 1 ✅)
+- **Migrations 0017–0021 APLICADAS no TESTE** (`zivdqykrppatcgdezvqu`) via MCP oficial do Supabase (OAuth, sem token no chat): pátio/IEO, tinta por fórmula, financeiro (despesas/fornecedores/contas/aging/fluxo), gerar-OS, link público do orçamento.
+- **1º usuário real:** `contato@gdelta.tech` (dono) vinculado à oficina `Auto Premium (Demo)`.
+- **Seed real:** 4 clientes · 4 veículos · 5 orçamentos (com itens) · 4 despesas · 2 fornecedores · 3 contas a pagar · 4 a receber.
+- **Aprendizado operacional:** o Supabase FREE **pausa o projeto por inatividade** (`INACTIVE`) — foi a causa-raiz de login falhando + timeouts. Religar: `restore_project` (com OK do fundador). Se voltar a falhar tudo, **checar o status do projeto primeiro**.
+- Advisors de segurança: 2 warns esperados (RPCs públicas by-design) + leaked-password-protection (ligar depois).
 
 ## Escopo — Sistema × Totem (linha que não cruzo)
 - **Sistema** (`dev/Sistema-GDelta`) — inteligência de gestão (painel do dono). **É o que construo.**
@@ -26,8 +33,8 @@
 2. **Decidir segmento-alvo** (premium × média) + apetite de ancoragem.
 3. **Achar 1 candidato a piloto** → medir **horas salvas reais** → fecha o preço (sai do `[ASSUMPTION]`).
 
-## 🔑 P0b — Gated (só você libera)
-4. **Token do TEST** → aplico a 0017 e ligo os painéis de gargalo com dados reais.
+## 🔑 P0b — ~~Gated~~ ✅ RESOLVIDO (12/jul)
+4. ~~Token do TEST~~ → **MCP oficial do Supabase conectado** (OAuth). Migrations 0017–0021 aplicadas; painéis com dado real.
 
 ## P1 — Inteligência da V3 (depende do banco único + dados reais)
 5. **Unificar hook + `oficinas`** (Totem ↔ Sistema) — pré-requisito do banco único.
