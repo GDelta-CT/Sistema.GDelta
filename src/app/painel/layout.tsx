@@ -11,12 +11,18 @@
 
 import type { ReactNode } from 'react';
 import { DemoBanner } from '@/components/demo-banner';
+import { AppSidebar } from '@/components/app-sidebar';
 
 export default function PainelLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <DemoBanner />
-      {children}
+      {/* App Shell: sidebar fixa (≥lg) + conteúdo. No mobile a sidebar some e o
+          hub/cards seguem sendo a navegação — aditivo, sem regressão. */}
+      <div className="flex min-h-screen">
+        <AppSidebar />
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
     </>
   );
 }
