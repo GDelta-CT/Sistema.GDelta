@@ -35,6 +35,7 @@ import { useAnimatedNumber } from '@/hooks/use-animated-number';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusChip } from '@/components/ui/status-chip';
+import { Medidor } from '@/components/ui/medidor';
 import { statusMargem, type ChipTone } from '@/lib/status';
 import { STATUS_OS, type StatusOs } from '@/lib/supabase/os-comercial';
 import { STATUS_ORCAMENTO, type StatusOrcamento } from '@/lib/supabase/orcamentos';
@@ -100,11 +101,6 @@ const VISUAL_TOM: Record<
   danger: { Icone: XCircle, pilula: 'bg-danger-tint text-danger', texto: 'text-danger', traco: 'var(--danger)' },
 };
 
-/** Classe de pílula do semáforo de margem %, agora derivada de `statusMargem`
- *  (@/lib/status) — mesma faixa e tom de antes, sem duplicar os limiares aqui. */
-const semaforoMargem = (pct: number): string =>
-  VISUAL_TOM[statusMargem(pct).tone as keyof typeof VISUAL_TOM].pilula;
-
 /** Tom semântico da margem para o medidor/arco e o chip de leitura: rótulo e
  *  tom vêm de `statusMargem` (fonte única); o ícone, a cor do texto-herói e o
  *  traço do arco (token) saem do mapa visual local. */
@@ -114,49 +110,26 @@ const tomMargem = (pct: number) => {
   return { rotulo: label, tone, ...visual };
 };
 
-/** Medidor/arco de semáforo da margem real agregada. Semicírculo de 180° cujo
- *  preenchimento acompanha a margem (0–100%, prejuízo lido como 0) e cujo traço
- *  herda o tom via token (sem cor crua). O número-herói no centro usa o mesmo
- *  count-up easeOutCubic, reduced-motion-aware, dos demais herois. */
+/** Medidor de semáforo da margem real agregada — COMPÕE a assinatura visual
+ *  compartilhada (`@/components/ui/medidor`): mesmo arco de 180°, preenchido
+ *  pela margem (0–100%, prejuízo lido como 0), traço via token. O número-herói
+ *  no centro usa o mesmo count-up easeOutCubic, reduced-motion-aware. */
 function MedidorMargem({ pct }: { pct: number }) {
   const tom = tomMargem(pct);
   const animado = useAnimatedNumber(pct);
-  // Geometria do arco: semicírculo (raio 52) num viewBox 120×70; o comprimento
-  // do traço é π·r e o offset revela a fração proporcional à margem saturada.
-  const r = 52;
-  const comprimento = Math.PI * r;
   const fracao = Math.max(0, Math.min(100, pct)) / 100;
   return (
     <div className="flex flex-col items-center">
-      <div className="relative w-full max-w-[15rem]">
-        <svg viewBox="0 0 120 70" className="w-full" role="img" aria-label={`Margem real ${pct.toFixed(1)} por cento`}>
-          {/* Trilho do arco (neutro, via token). */}
-          <path
-            d="M 8 60 A 52 52 0 0 1 112 60"
-            fill="none"
-            stroke="var(--surface-sunken)"
-            strokeWidth="9"
-            strokeLinecap="round"
-          />
-          {/* Preenchimento do arco (tom do semáforo, via token). */}
-          <path
-            d="M 8 60 A 52 52 0 0 1 112 60"
-            fill="none"
-            stroke={tom.traco}
-            strokeWidth="9"
-            strokeLinecap="round"
-            strokeDasharray={comprimento}
-            strokeDashoffset={comprimento * (1 - fracao)}
-            className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-700 motion-safe:ease-out"
-          />
-        </svg>
-        {/* Leitura central sobreposta ao arco. */}
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">
-          <span className={`font-numeric text-metric leading-none tracking-tight tabular-nums ${tom.texto}`}>
-            {animado.toFixed(1)}%
-          </span>
-        </div>
-      </div>
+      <Medidor
+        fracao={fracao}
+        traco={tom.traco}
+        ariaLabel={`Margem real ${pct.toFixed(1)} por cento`}
+        className="max-w-[15rem]"
+      >
+        <span className={`font-numeric text-metric leading-none tracking-tight tabular-nums ${tom.texto}`}>
+          {animado.toFixed(1)}%
+        </span>
+      </Medidor>
       <div className="mt-3">
         <StatusChip tone={tom.tone} icon={tom.Icone}>
           {tom.rotulo}
@@ -233,43 +206,26 @@ function CampoRoi({
   );
 }
 
-/** Medidor/arco do ROI: mesmo semicírculo de 180° do `MedidorMargem`, mas a
- *  fração satura num teto visual de 200% (um ROI alto enche o arco) e o número-
- *  herói no centro é o próprio ROI% com count-up. Sem animar geometria — só
- *  `stroke-dashoffset` via transform-friendly transition, reduced-motion-aware. */
+/** Medidor do ROI — COMPÕE a mesma assinatura compartilhada do `MedidorMargem`
+ *  (`@/components/ui/medidor`), mas a fração satura num teto visual de 200%
+ *  (um ROI alto enche o arco) e o número-herói no centro é o próprio ROI% com
+ *  count-up, reduced-motion-aware. */
 function MedidorRoi({ roiPct, tom }: { roiPct: number; tom: (typeof VISUAL_TOM)[keyof typeof VISUAL_TOM] }) {
   const animado = useAnimatedNumber(roiPct);
-  const r = 52;
-  const comprimento = Math.PI * r;
   // Teto visual de 200%: acima disso o arco fica cheio; prejuízo lido como 0.
   const fracao = Math.max(0, Math.min(200, roiPct)) / 200;
   return (
-    <div className="relative w-full max-w-[18rem]">
-      <svg
-        viewBox="0 0 120 70"
-        className="w-full"
-        role="img"
-        aria-label={`Retorno sobre investimento ${roiPct.toFixed(0)} por cento`}
-      >
-        <path d="M 8 60 A 52 52 0 0 1 112 60" fill="none" stroke="var(--surface-sunken)" strokeWidth="9" strokeLinecap="round" />
-        <path
-          d="M 8 60 A 52 52 0 0 1 112 60"
-          fill="none"
-          stroke={tom.traco}
-          strokeWidth="9"
-          strokeLinecap="round"
-          strokeDasharray={comprimento}
-          strokeDashoffset={comprimento * (1 - fracao)}
-          className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-700 motion-safe:ease-out"
-        />
-      </svg>
-      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">
-        <span className={`font-numeric text-metric-lg leading-none tracking-tight tabular-nums ${tom.texto}`}>
-          {Math.round(animado)}%
-        </span>
-        <span className="text-overline uppercase tracking-[0.12em] text-fg-subtle">ROI / mês</span>
-      </div>
-    </div>
+    <Medidor
+      fracao={fracao}
+      traco={tom.traco}
+      ariaLabel={`Retorno sobre investimento ${roiPct.toFixed(0)} por cento`}
+      className="max-w-[18rem]"
+    >
+      <span className={`font-numeric text-metric-lg leading-none tracking-tight tabular-nums ${tom.texto}`}>
+        {Math.round(animado)}%
+      </span>
+      <span className="text-overline uppercase tracking-[0.12em] text-fg-subtle">ROI / mês</span>
+    </Medidor>
   );
 }
 
@@ -576,7 +532,7 @@ export default function FinanceiroPage() {
           {/* ===================== RESUMO (coluna sticky) ===================== *
            * Coluna de detalhe enxuta: os números-herói (count-up) e o medidor *
            * de margem real ficam fixos enquanto o conteúdo maior rola ao lado. */}
-          <aside className="lg:col-span-4">
+          <aside className="min-w-0 lg:col-span-4">
             <div className="space-y-3.5 lg:sticky lg:top-6">
               <section aria-labelledby="resumo-titulo">
                 <h2 id="resumo-titulo" className="mb-4 font-display text-h3 text-fg">
@@ -649,7 +605,7 @@ export default function FinanceiroPage() {
           </aside>
 
           {/* ==================== CONTEÚDO (coluna maior) ==================== */}
-          <div className="space-y-10 lg:col-span-8">
+          <div className="min-w-0 space-y-10 lg:col-span-8">
             {/* ====================== Contadores de OS ====================== */}
             {!kpis.erro && k !== null && (
               <section aria-labelledby="contadores-titulo">
@@ -852,6 +808,7 @@ export default function FinanceiroPage() {
                 <ul className="space-y-2">
                   {(margem.data ?? []).map((o) => {
                     const pct = Number(o.margem_pct);
+                    const faixaMargem = statusMargem(pct);
                     return (
                       <li
                         key={o.os_id}
@@ -871,11 +828,7 @@ export default function FinanceiroPage() {
                             <span className="text-caption text-fg-subtle">Margem</span>
                             <span className="font-numeric text-small font-medium text-fg">{fmt(Number(o.margem_real))}</span>
                           </span>
-                          <span
-                            className={`inline-flex shrink-0 items-center rounded-pill px-2 py-0.5 font-numeric text-caption font-semibold ${semaforoMargem(pct)}`}
-                          >
-                            {num(pct)}%
-                          </span>
+                          <StatusChip tone={faixaMargem.tone}>{num(pct)}%</StatusChip>
                         </div>
                       </li>
                     );

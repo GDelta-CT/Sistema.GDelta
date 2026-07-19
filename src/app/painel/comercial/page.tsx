@@ -23,6 +23,10 @@ import {
   Receipt,
   Funnel,
   Hourglass,
+  Warning,
+  XCircle,
+  Clock,
+  type Icon,
 } from '@phosphor-icons/react';
 import { guardarSessao } from '@/lib/demo/session';
 import { PainelSkeleton } from '@/components/skeleton';
@@ -30,7 +34,14 @@ import { PageHeader } from '@/components/ui/page-header';
 import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StatusChip } from '@/components/ui/status-chip';
+import { Medidor } from '@/components/ui/medidor';
 import { statusOrcamento, tipoCliente, type ChipTone } from '@/lib/status';
+import {
+  avaliarKpi,
+  TOM_STATUS,
+  ROTULO_STATUS,
+  type KpiStatus,
+} from '@/lib/supabase/kpis';
 import {
   carregarPipeline,
   ROTULO_CANAL,
@@ -57,6 +68,109 @@ const fmtNum = (n: number) => n.toLocaleString('pt-BR');
 /** Tom do chip do canal — reusa a fonte única (@/lib/status); neutro p/ sem cliente. */
 function tomCanal(canal: CanalComercial): ChipTone {
   return canal === 'sem_cliente' ? 'neutral' : tipoCliente(canal).tone;
+}
+
+/* ─────────────────────────── Medidor de conversão ──────────────────────────── */
+
+/**
+ * Meta padrão de conversão (1 em cada 2 orçamentos decididos fecha). É um limiar
+ * REAL — o verde só acende quando a conversão o atinge (nada de verde decorativo).
+ * Default de apresentação, no mesmo espírito das `METAS` dos KPIs: vira
+ * configurável depois sem mexer na tela.
+ */
+const META_CONVERSAO_PCT = 50;
+
+/** Cor do traço do Medidor por status (token/var, nunca cor crua). */
+const TRACO_STATUS: Record<KpiStatus, string> = {
+  atingida: 'var(--success)',
+  atencao: 'var(--warning)',
+  abaixo: 'var(--danger)',
+  aguardando: 'var(--border-strong)',
+};
+
+/** Cor do texto central do Medidor por status (token). */
+const TEXTO_STATUS: Record<KpiStatus, string> = {
+  atingida: 'text-success',
+  atencao: 'text-warning',
+  abaixo: 'text-danger',
+  aguardando: 'text-fg-subtle',
+};
+
+/** Acento do topo do card por status (token) — nunca verde fixo. */
+const ACENTO_STATUS: Record<KpiStatus, string> = {
+  atingida: 'bg-success-bg',
+  atencao: 'bg-warning-bg',
+  abaixo: 'bg-danger-bg',
+  aguardando: 'bg-border-strong',
+};
+
+/** Ícone do chip por status — o texto do chip é quem rotula (ícone decora). */
+const ICONE_STATUS: Record<KpiStatus, Icon> = {
+  atingida: CheckCircle,
+  atencao: Warning,
+  abaixo: XCircle,
+  aguardando: Clock,
+};
+
+/**
+ * Card-herói da taxa de conversão com o MEDIDOR (a assinatura GDelta): o arco
+ * preenche a conversão real; o semáforo compara com a meta via `avaliarKpi`
+ * (mesma régua dos KPIs: ≥ meta acende verde, a 10% dela âmbar, abaixo vermelho).
+ */
+function CardConversao({ pipeline }: { pipeline: PipelineComercial }) {
+  const decidido = pipeline.decididos > 0;
+  const status: KpiStatus = decidido
+    ? avaliarKpi(pipeline.conversaoPct, { sentido: 'maior', alvo: META_CONVERSAO_PCT }).status
+    : 'aguardando';
+  const IconeChip = ICONE_STATUS[status];
+
+  return (
+    <article className="relative flex flex-col overflow-hidden rounded-card border border-border bg-surface p-5 shadow-sm transition-[border-color,box-shadow] duration-200 ease-default hover:border-border-strong hover:shadow-md">
+      <span aria-hidden className={`absolute inset-x-0 top-0 h-0.5 ${ACENTO_STATUS[status]}`} />
+
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Target size={18} weight="duotone" aria-hidden className="text-primary" />
+          <h2 className="text-small font-medium leading-snug text-fg">Taxa de conversão</h2>
+        </div>
+        {/* Semáforo com ícone + label (a cor nunca é o único portador). */}
+        <StatusChip tone={TOM_STATUS[status]} icon={IconeChip}>
+          {ROTULO_STATUS[status]}
+        </StatusChip>
+      </div>
+
+      <div className="mt-4 flex items-center gap-4">
+        <Medidor
+          fracao={decidido ? pipeline.conversaoPct / 100 : 0}
+          traco={TRACO_STATUS[status]}
+          ariaLabel={
+            decidido
+              ? `Taxa de conversão: ${fmtPct(pipeline.conversaoPct)} dos orçamentos decididos aprovados (meta: ${fmtPct(META_CONVERSAO_PCT)})`
+              : 'Taxa de conversão: aguardando o primeiro orçamento decidido'
+          }
+          className="max-w-[8.5rem] shrink-0"
+        >
+          <span
+            className={`font-numeric text-h3 font-semibold tabular-nums ${TEXTO_STATUS[status]}`}
+          >
+            {decidido ? fmtPct(pipeline.conversaoPct) : '—'}
+          </span>
+        </Medidor>
+        <div className="min-w-0 flex-1 text-caption">
+          <p className="text-fg-subtle">Meta</p>
+          <p className="font-numeric font-medium tabular-nums text-fg-muted">
+            ≥ {fmtPct(META_CONVERSAO_PCT)}
+          </p>
+        </div>
+      </div>
+
+      <p className="mt-3 text-caption leading-relaxed text-fg-subtle">
+        {decidido
+          ? `${fmtNum(pipeline.aprovados)} aprovados de ${fmtNum(pipeline.decididos)} decididos (aprovado + recusado).`
+          : 'Aguardando o primeiro orçamento decidido (aprovado ou recusado).'}
+      </p>
+    </article>
+  );
 }
 
 /* ─────────────────────────── Card de métrica-herói ──────────────────────────── */
@@ -94,10 +208,20 @@ function CardMetrica({
 
 /* ─────────────────────────── Linha do funil ──────────────────────────── */
 
-function LinhaFunil({ etapa, maxQtd }: { etapa: EtapaFunil; maxQtd: number }) {
+function LinhaFunil({
+  etapa,
+  maxQtd,
+  total,
+}: {
+  etapa: EtapaFunil;
+  maxQtd: number;
+  total: number;
+}) {
   const ap = statusOrcamento(etapa.status); // rótulo + tom da fonte única
   // Largura da barra proporcional à maior etapa (apresentação pura).
   const largura = maxQtd > 0 ? Math.round((etapa.quantidade / maxQtd) * 100) : 0;
+  // Participação da etapa no funil inteiro (sempre visível; o hover só realça).
+  const pctDoFunil = total > 0 ? (etapa.quantidade / total) * 100 : 0;
   // Tom → classe de preenchimento da barra (só tokens, sem cor crua).
   const fill: Record<ChipTone, string> = {
     primary: 'bg-primary',
@@ -108,10 +232,15 @@ function LinhaFunil({ etapa, maxQtd }: { etapa: EtapaFunil; maxQtd: number }) {
   };
 
   return (
-    <div className="flex flex-col gap-2 py-3">
+    /* Microinteração de hover: a linha ganha fundo sutil e a barra "acorda"
+       (engrossa, motion-safe) — nada de informação só-no-hover (acessível). */
+    <div className="group -mx-2 flex flex-col gap-2 rounded-control px-2 py-3 transition-colors duration-150 ease-default hover:bg-surface-sunken/60">
       <div className="flex items-center justify-between gap-3">
         <StatusChip tone={ap.tone}>{ROTULO_STATUS_FUNIL[etapa.status]}</StatusChip>
         <div className="flex items-baseline gap-3">
+          <span className="font-numeric text-caption tabular-nums text-fg-subtle transition-colors duration-150 ease-default group-hover:text-fg-muted">
+            {fmtPct(pctDoFunil)} do funil
+          </span>
           <span className="font-numeric text-small font-semibold tabular-nums text-fg">
             {fmtNum(etapa.quantidade)}
           </span>
@@ -120,7 +249,7 @@ function LinhaFunil({ etapa, maxQtd }: { etapa: EtapaFunil; maxQtd: number }) {
           </span>
         </div>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-pill bg-surface-sunken">
+      <div className="h-1.5 overflow-hidden rounded-pill bg-surface-sunken motion-safe:transition-[height] motion-safe:duration-200 motion-safe:ease-default group-hover:h-2.5">
         <div
           className={`h-full origin-left rounded-pill transition-transform duration-500 ease-default ${fill[ap.tone]}`}
           style={{ transform: `scaleX(${largura / 100})` }}
@@ -192,7 +321,7 @@ export default function ComercialPage() {
   const cabecalho = (
     <PageHeader
       overline="GDelta · Comercial"
-      titulo="Pipeline comercial"
+      titulo="Funil comercial"
       descricao="O funil dos seus orçamentos — conversão, ticket médio e o recorte por canal, direto do que você já orça."
       acao={<VoltarPainel />}
     />
@@ -237,19 +366,9 @@ export default function ComercialPage() {
         </span>
       </div>
 
-      {/* Métricas-herói: conversão + ticket médio. */}
+      {/* Métricas-herói: o MEDIDOR de conversão (assinatura GDelta) + ticket médio. */}
       <div className="grid gap-3.5 sm:grid-cols-2">
-        <CardMetrica
-          titulo="Taxa de conversão"
-          valor={pipeline.decididos > 0 ? fmtPct(pipeline.conversaoPct) : '—'}
-          legenda={
-            pipeline.decididos > 0
-              ? `${fmtNum(pipeline.aprovados)} aprovados de ${fmtNum(pipeline.decididos)} decididos (aprovado + recusado).`
-              : 'Aguardando o primeiro orçamento decidido (aprovado ou recusado).'
-          }
-          icone={CheckCircle}
-          acento="bg-success-bg"
-        />
+        <CardConversao pipeline={pipeline} />
         <CardMetrica
           titulo="Ticket médio"
           valor={pipeline.aprovados > 0 ? fmtMoeda(pipeline.ticketMedio) : '—'}
@@ -271,7 +390,7 @@ export default function ComercialPage() {
         </div>
         <div className="divide-y divide-border rounded-card border border-border bg-surface px-5 py-1 shadow-sm">
           {pipeline.funil.map((etapa) => (
-            <LinhaFunil key={etapa.status} etapa={etapa} maxQtd={maxQtd} />
+            <LinhaFunil key={etapa.status} etapa={etapa} maxQtd={maxQtd} total={pipeline.total} />
           ))}
         </div>
       </section>

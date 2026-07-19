@@ -14,6 +14,7 @@ import { PainelSkeleton } from '@/components/skeleton';
 import { PageHeader } from '@/components/ui/page-header';
 import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Medidor } from '@/components/ui/medidor';
 import {
   carregarAging,
   ORDEM_FAIXAS,
@@ -122,6 +123,25 @@ function SecaoLado({ lado }: { lado: LadoResultado }) {
   const pctVencido = lado.total > 0 ? (lado.vencido / lado.total) * 100 : null;
   const temPerigo = lado.perigo > 0;
 
+  // Traço do medidor de risco (token, nunca cor crua): perigo 60+ → danger;
+  // algo vencido → warning; tudo a vencer → success; sem títulos → neutro.
+  const tracoRisco =
+    pctVencido === null
+      ? 'var(--border-strong)'
+      : temPerigo
+        ? 'var(--danger)'
+        : lado.vencido > 0
+          ? 'var(--warning)'
+          : 'var(--success)';
+  const textoRisco =
+    pctVencido === null
+      ? 'text-fg-subtle'
+      : temPerigo
+        ? 'text-danger'
+        : lado.vencido > 0
+          ? 'text-warning'
+          : 'text-success';
+
   return (
     <section className="overflow-hidden rounded-panel border border-border bg-surface shadow-sm">
       {/* Cabeçalho do lado: total-herói + provisão de risco. */}
@@ -136,38 +156,61 @@ function SecaoLado({ lado }: { lado: LadoResultado }) {
           </span>
         </div>
 
-        <p className="mt-3 font-numeric text-h1 leading-none tabular-nums text-fg">
-          {fmtMoeda(lado.total)}
-        </p>
+        {/* Total-herói à esquerda; o MEDIDOR de risco (% já vencido) à direita —
+            o instrumento do Aging: quanto do lado já passou do prazo. */}
+        <div className="mt-3 flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <p className="font-numeric text-h1 leading-none tabular-nums text-fg">
+              {fmtMoeda(lado.total)}
+            </p>
 
-        {/* Provisão de risco: quanto já está vencido (e quanto é perigo 60+). */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption">
-          <span className="text-fg-subtle">
-            Vencido{' '}
-            <span
-              className={`font-numeric font-semibold tabular-nums ${
-                lado.vencido > 0 ? 'text-warning' : 'text-fg-muted'
-              }`}
-            >
-              {fmtMoeda(lado.vencido)}
-            </span>
-            {pctVencido !== null && (
-              <span className="text-fg-subtle"> ({fmtPct(pctVencido)})</span>
-            )}
-          </span>
-          <span
-            className={`inline-flex items-center gap-1 ${
-              temPerigo ? 'text-danger' : 'text-fg-subtle'
-            }`}
-          >
-            <WarningOctagon size={13} weight="fill" aria-hidden className="shrink-0" />
-            <span>
-              60+{' '}
-              <span className="font-numeric font-semibold tabular-nums">
-                {fmtMoeda(lado.perigo)}
+            {/* Provisão de risco: quanto já está vencido (e quanto é perigo 60+). */}
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption">
+              <span className="text-fg-subtle">
+                Vencido{' '}
+                <span
+                  className={`font-numeric font-semibold tabular-nums ${
+                    lado.vencido > 0 ? 'text-warning' : 'text-fg-muted'
+                  }`}
+                >
+                  {fmtMoeda(lado.vencido)}
+                </span>
               </span>
-            </span>
-          </span>
+              <span
+                className={`inline-flex items-center gap-1 ${
+                  temPerigo ? 'text-danger' : 'text-fg-subtle'
+                }`}
+              >
+                <WarningOctagon size={13} weight="fill" aria-hidden className="shrink-0" />
+                <span>
+                  60+{' '}
+                  <span className="font-numeric font-semibold tabular-nums">
+                    {fmtMoeda(lado.perigo)}
+                  </span>
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-col items-center">
+            <Medidor
+              fracao={pctVencido !== null ? pctVencido / 100 : 0}
+              traco={tracoRisco}
+              ariaLabel={
+                pctVencido === null
+                  ? `${ROTULO_LADO[lado.lado]}: sem títulos em aberto`
+                  : `${ROTULO_LADO[lado.lado]}: ${fmtPct(pctVencido)} do total já vencido`
+              }
+              className="max-w-[6.5rem]"
+            >
+              <span
+                className={`font-numeric text-body font-semibold tabular-nums ${textoRisco}`}
+              >
+                {pctVencido === null ? '—' : fmtPct(pctVencido)}
+              </span>
+            </Medidor>
+            <span className="mt-1 text-caption text-fg-subtle">vencido</span>
+          </div>
         </div>
       </header>
 
@@ -223,7 +266,7 @@ export default function AgingPage() {
         <EmptyState
           icon={CalendarBlank}
           titulo="Aguardando dados"
-          descricao="Ainda não há recebíveis nem pagáveis em aberto para envelhecer. Quando os títulos a receber/pagar começarem a existir — e a migration 0019 estiver aplicada no TEST — o Aging preenche sozinho, sem mudar esta tela."
+          descricao="Ainda não há recebíveis nem pagáveis em aberto para envelhecer. Assim que você começar a lançar contas a receber e a pagar, esta tela preenche sozinha — sem você digitar nada de novo."
         />
       ) : (
         <>
@@ -263,12 +306,11 @@ export default function AgingPage() {
 
       {/* Honestidade de medição: de onde vêm os números e o que falta. */}
       <p className="mt-8 text-caption leading-relaxed text-fg-subtle">
-        O Aging classifica cada título em aberto pela distância de hoje ao vencimento — a faixa{' '}
+        Cada título em aberto é classificado pela distância de hoje ao vencimento — a faixa{' '}
         <span className="text-fg-muted">60+ dias</span> é a de maior risco (provisão alta). Os números
-        nascem das contas a receber e a pagar; enquanto a migration 0019 não estiver aplicada no{' '}
-        <span className="text-fg-muted">TEST</span>, a tela mostra{' '}
-        <span className="text-fg-muted">aguardando dados</span> — então preenche sozinha, sem mudar o
-        layout. As faixas espelham a aba 📅 Aging da planilha.
+        nascem das suas contas a receber e a pagar; enquanto não houver títulos lançados, a tela
+        mostra <span className="text-fg-muted">aguardando dados</span> — então preenche sozinha, sem
+        mudar o layout. As faixas espelham a aba Aging da planilha.
       </p>
     </main>
   );

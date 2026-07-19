@@ -204,8 +204,15 @@ export async function getOsComercialPorOrcamento(orcamentoId: string): Promise<F
 /** Atualiza o status da OS (fluxo de produção: aberta -> ... -> entregue/cancelada). */
 export async function atualizarStatusOs(id: string, status: StatusOs): Promise<FetchState<OsComercial>> {
   try {
+    // Ao ENTRAR em 'entregue', carimba data_entrega_real. O banco calcula
+    // `dias` e "% no prazo" a partir dela (v_os_dias_rs / kpis): sem o carimbo,
+    // a OS entregue conta dias PARA SEMPRE (coalesce(data_entrega_real, now()))
+    // e a permanência média infla indefinidamente. A migration 0022 replica
+    // isso via trigger server-side (now()) para qualquer outro caminho de update.
+    const patch: { status: StatusOs; data_entrega_real?: string } = { status };
+    if (status === 'entregue') patch.data_entrega_real = new Date().toISOString();
     const { data, error } = (await withTimeout(
-      getSupabase().from('os_comercial').update({ status }).eq('id', id).select(COLS).single()
+      getSupabase().from('os_comercial').update(patch).eq('id', id).select(COLS).single()
     )) as QueryResult<OsComercial>;
     if (error) return { status: 'error', message: traduzirErro(error.message) };
     if (!data) return { status: 'error', message: 'Falha ao atualizar o status da OS.' };

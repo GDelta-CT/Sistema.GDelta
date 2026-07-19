@@ -255,16 +255,42 @@ export async function buscarOrcamentoPublico(token: string): Promise<PropostaRes
 }
 
 /**
+ * Interpreta o RETORNO da RPC `aprovar_orcamento_publico` (0021), que devolve
+ * `text` e NÃO lança nos casos de negócio:
+ *   • `null`       → token inexistente/revogado (nenhuma linha alcançada).
+ *   • `'recusado'` → a oficina JÁ recusou; a RPC não reabre (decisão final).
+ *   • `'aprovado'` → aprovado agora OU já estava aprovado (idempotente).
+ *
+ * Sem inspecionar este `data`, qualquer chamada sem erro apareceria como
+ * "aprovado com sucesso" — mesmo para link inválido ou orçamento recusado
+ * (mentira grave voltada ao cliente final). `data` normalmente é o escalar; por
+ * defesa também aceitamos array de uma linha.
+ */
+function interpretarStatusAprovacao(data: unknown): AprovacaoResultado {
+  const bruto = Array.isArray(data) ? data[0] : data;
+  const status = typeof bruto === 'string' ? bruto.trim().toLowerCase() : null;
+  if (status == null || status.length === 0) return { status: 'nao_encontrado' };
+  if (status === 'aprovado') return { status: 'success' };
+  if (status === 'recusado') return { status: 'ja_decidido', statusAtual: 'recusado' };
+  // 'rascunho'/'enviado' viram 'aprovado' na RPC; um retorno diferente é
+  // inesperado — NUNCA afirmamos sucesso: pedimos nova tentativa (honesto).
+  return {
+    status: 'error',
+    message: 'Não foi possível confirmar a aprovação agora. Tente de novo em instantes.',
+  };
+}
+
+/**
  * Aprova a proposta pelo cliente (token = credencial). A RPC do banco marca o
- * orçamento como 'aprovado'. NÃO dispara notificação automática: o sinal real é
- * o status aparecer 'aprovado' no painel do dono. FAIL-SOFT em todos os
- * desfechos; nunca lança.
+ * orçamento como 'aprovado' e DEVOLVE o status resultante (não lança nos casos
+ * de negócio). NÃO dispara notificação automática: o sinal real é o status
+ * aparecer 'aprovado' no painel do dono. FAIL-SOFT em todos os desfechos.
  */
 export async function aprovarOrcamentoPublico(token: string): Promise<AprovacaoResultado> {
   const p_token = (token ?? '').trim();
   if (!p_token) return { status: 'nao_encontrado' };
   try {
-    const { error } = (await withTimeout(
+    const { data, error } = (await withTimeout(
       getSupabase().rpc('aprovar_orcamento_publico', { p_token })
     )) as QueryResult<unknown>;
 
@@ -272,6 +298,8 @@ export async function aprovarOrcamentoPublico(token: string): Promise<AprovacaoR
       if (ehMigracaoAusente(error.message)) {
         return { status: 'indisponivel', message: PROPOSTA_RPC_INDISPONIVEL };
       }
+      // A RPC não lança nos casos de negócio — estes ramos cobrem só erros REAIS
+      // inesperados (rede/RLS). Mantidos por defesa em profundidade.
       if (ehJaDecidido(error.message)) {
         const statusAtual: StatusPropostaPublica = error.message.toLowerCase().includes('recusad')
           ? 'recusado'
@@ -281,7 +309,8 @@ export async function aprovarOrcamentoPublico(token: string): Promise<AprovacaoR
       if (ehNaoEncontrado(error.message)) return { status: 'nao_encontrado' };
       return { status: 'error', message: traduzirErroPublico(error.message) };
     }
-    return { status: 'success' };
+    // SEM erro: o desfecho REAL está no status devolvido — não presuma sucesso.
+    return interpretarStatusAprovacao(data);
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Erro desconhecido.';
     if (ehMigracaoAusente(msg)) return { status: 'indisponivel', message: PROPOSTA_RPC_INDISPONIVEL };

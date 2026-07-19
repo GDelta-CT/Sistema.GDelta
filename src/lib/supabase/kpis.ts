@@ -387,6 +387,20 @@ function calcularPermanencia(patio: PatioKpiLinha[], os: OsKpiLinha[]): KpiResul
 }
 
 /**
+ * Uma entrega está "no prazo" se ocorreu em QUALQUER horário do dia do prazo.
+ * `prazo_entrega` é um DATE (YYYY-MM-DD) e `data_entrega_real` um timestamptz:
+ * comparar contra a meia-noite do prazo faria uma entrega às 14h do próprio dia
+ * contar como ATRASO. Comparamos com o FIM do dia do prazo (23:59:59.999). Se
+ * algum lado for impossível de parsear, damos o benefício da dúvida (não acusa).
+ */
+function entregaNoPrazo(dataEntregaRealIso: string, prazoEntrega: string): boolean {
+  const entrega = new Date(dataEntregaRealIso).getTime();
+  const prazoFim = new Date(`${String(prazoEntrega).slice(0, 10)}T23:59:59.999`).getTime();
+  if (!Number.isFinite(entrega) || !Number.isFinite(prazoFim)) return true;
+  return entrega <= prazoFim;
+}
+
+/**
  * % de OS no prazo: das OS já entregues COM prazo definido, quantas saíram até
  * a data prometida. Aguardando quando nenhuma OS entregue tem prazo registrado.
  */
@@ -401,7 +415,7 @@ function calcularOsNoPrazo(os: OsKpiLinha[]): KpiResultado {
     );
   }
   const noPrazo = entregues.filter(
-    (o) => new Date(o.data_entrega_real as string).getTime() <= new Date(o.prazo_entrega as string).getTime()
+    (o) => entregaNoPrazo(o.data_entrega_real as string, o.prazo_entrega as string)
   ).length;
   return resultadoCalculado('os_no_prazo', (noPrazo / entregues.length) * 100);
 }
@@ -442,7 +456,12 @@ function calcularConcentracao(ranking: RankingKpiLinha[]): KpiResultado {
       'Sem faturamento por cliente ainda — aprove OS para medir.'
     );
   }
-  const maior = ranking.reduce((m, r) => Math.max(m, Number(r.valor_total)), 0);
+  // Só clientes IDENTIFICADOS disputam o posto de "maior": o balde 'Sem cliente'
+  // (cliente_id null — ex.: cliente apagado, FK on delete set null) AGREGA vários
+  // e NÃO é um único cliente; se fosse o maior, o KPI reportaria "concentração
+  // alta" sobre receita difusa. O total mantém TODA a receita (denominador real).
+  const identificados = ranking.filter((r) => r.cliente_id != null);
+  const maior = identificados.reduce((m, r) => Math.max(m, Number(r.valor_total)), 0);
   return resultadoCalculado('concentracao_maior_cliente', (maior / total) * 100);
 }
 

@@ -19,6 +19,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { StatusChip } from '@/components/ui/status-chip';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Sparkline } from '@/components/ui/sparkline';
 import {
   carregarFluxo,
   SEMANAS_JANELA,
@@ -71,6 +72,7 @@ function CardHeroi({
   nota,
   acento,
   corValor,
+  grafico,
 }: {
   titulo: string;
   valor: string;
@@ -78,6 +80,8 @@ function CardHeroi({
   nota: string;
   acento: string;
   corValor: string;
+  /** Instrumento opcional sob o número-herói (ex.: sparkline do acumulado). */
+  grafico?: React.ReactNode;
 }) {
   return (
     <article className="relative overflow-hidden rounded-panel border border-border bg-surface-raised p-6 shadow-sm">
@@ -91,6 +95,7 @@ function CardHeroi({
       >
         {valor}
       </p>
+      {grafico != null && <div className="mt-4">{grafico}</div>}
       <p className="mt-3 text-caption leading-relaxed text-fg-subtle">{nota}</p>
     </article>
   );
@@ -303,6 +308,17 @@ export default function FluxoPage() {
   const semanaAlerta =
     indicePrimeiraNegativa !== null ? semanas[indicePrimeiraNegativa] : null;
 
+  // Série do saldo acumulado (o instrumento do hero): a trajetória do caixa na
+  // janela, com destaque no ponto da primeira virada negativa.
+  const acumulados = semanas.map((s) => s.acumulado);
+  const ariaSparkline = `Saldo acumulado semana a semana: termina em ${fmtMoedaSinal(
+    liquidoProjetado
+  )}${
+    semanaAlerta
+      ? `; vira negativo na semana de ${rotuloPeriodo(semanaAlerta)}`
+      : '; sem virada negativa na janela'
+  }`;
+
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
@@ -339,7 +355,7 @@ export default function FluxoPage() {
         <EmptyState
           icon={Wallet}
           titulo="Aguardando dados"
-          descricao="A projeção de caixa nasce da view de fluxo (v_fluxo_caixa). Ela ainda não existe neste ambiente — aplicar a migration 0019 no TEST liga esta tela sozinha, sem mudar nada aqui."
+          descricao="A projeção nasce das suas contas a receber e a pagar. Este módulo liga sozinho quando os primeiros títulos forem lançados — semana a semana, sem você digitar nada de novo."
         />
       ) : (
         <>
@@ -371,9 +387,20 @@ export default function FluxoPage() {
                   </StatusChip>
                 )
               }
+              grafico={
+                temMovimento && semanas.length > 1 ? (
+                  <Sparkline
+                    valores={acumulados}
+                    indiceDestaque={indicePrimeiraNegativa}
+                    ariaLabel={ariaSparkline}
+                  />
+                ) : undefined
+              }
               nota={
                 temMovimento
-                  ? 'Efeito líquido dos vencimentos sobre o caixa na janela (parte de zero; sem saldo inicial ainda).'
+                  ? indicePrimeiraNegativa !== null
+                    ? 'A linha é o saldo acumulado semana a semana (parte de zero; sem saldo inicial ainda) — o ponto vermelho marca a virada negativa.'
+                    : 'A linha é o saldo acumulado semana a semana (parte de zero; sem saldo inicial ainda).'
                   : 'Sem títulos a vencer na janela — lance contas a receber e a pagar para a projeção respirar.'
               }
             />
@@ -414,12 +441,17 @@ export default function FluxoPage() {
                 </>
               ) : (
                 <>
-                  <p className="mt-3 font-numeric text-metric leading-none tracking-tight tabular-nums text-success">
-                    {temMovimento ? 'OK' : '—'}
+                  {/* Um manômetro mostra números: o saldo ao fim da janela, não "OK". */}
+                  <p
+                    className={`mt-3 font-numeric text-metric leading-none tracking-tight tabular-nums ${
+                      temMovimento ? 'text-success' : 'text-fg-subtle'
+                    }`}
+                  >
+                    {temMovimento ? fmtMoedaSinal(liquidoProjetado) : '—'}
                   </p>
                   <p className="mt-3 text-caption leading-relaxed text-fg-subtle">
                     {temMovimento
-                      ? `O caixa projetado se mantém positivo em todas as ${semanasJanela} semanas da janela.`
+                      ? `O caixa projetado se mantém positivo em todas as ${semanasJanela} semanas — este é o saldo acumulado ao fim da janela.`
                       : 'Sem títulos a vencer ainda — nada a projetar nesta janela.'}
                   </p>
                 </>

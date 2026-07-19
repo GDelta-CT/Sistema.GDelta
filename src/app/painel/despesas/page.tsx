@@ -9,6 +9,7 @@ import {
   Tag,
   ArrowsClockwise,
   Receipt,
+  ChartDonut,
 } from '@phosphor-icons/react';
 import { guardarSessao } from '@/lib/demo/session';
 import { PainelSkeleton } from '@/components/skeleton';
@@ -17,6 +18,7 @@ import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { StatusChip } from '@/components/ui/status-chip';
 import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ArcoProporcao } from '@/components/ui/arco-proporcao';
 import {
   carregarDespesas,
   ROTULO_TIPO,
@@ -50,47 +52,45 @@ function fmtCompetencia(iso: string): string {
   return `${meses[i]}/${ano}`;
 }
 
-/* ─────────────────────────── Card-resumo (herói) ──────────────────────────── */
+/* ─────────────── Instrumento: proporção fixa × variável (arco duplo) ──────── */
 
-function CardTotal({
-  titulo,
+/**
+ * Legenda de um segmento do arco: ponto na cor do segmento + rótulo + valor.
+ * Cores de CATEGORIA (primário p/ fixa, neutro p/ variável) — categoria não
+ * carrega semáforo; verde/vermelho ficam reservados para estado de verdade.
+ */
+function LegendaSegmento({
+  rotulo,
   valor,
   qtd,
   pct,
-  destaque,
+  ponto,
   Icone,
 }: {
-  titulo: string;
+  rotulo: string;
   valor: number;
   qtd: number;
   /** % do total geral (null quando não há total). */
   pct: number | null;
-  /** Faixa superior em destaque (o tipo "fixa" ganha o realce primário). */
-  destaque: boolean;
+  /** Classe do ponto-legenda (mesma cor do segmento do arco; token). */
+  ponto: string;
   Icone: typeof Wallet;
 }) {
   return (
-    <article className="relative overflow-hidden rounded-panel border border-border bg-surface-raised p-6 shadow-sm">
-      <span
-        aria-hidden
-        className={`absolute inset-x-0 top-0 h-0.5 ${destaque ? 'bg-primary' : 'bg-border-strong'}`}
-      />
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="inline-flex items-center gap-2 text-small font-medium text-fg">
-          <Icone size={18} weight="duotone" aria-hidden className="text-primary" />
-          {titulo}
-        </h2>
-        <span className="font-numeric text-caption tabular-nums text-fg-subtle">
-          {qtd} {qtd === 1 ? 'lançamento' : 'lançamentos'}
-        </span>
-      </div>
-      <p className="mt-3 font-numeric text-metric leading-none tracking-tight tabular-nums text-fg">
+    <div className="min-w-0">
+      <p className="inline-flex items-center gap-2 text-caption font-medium text-fg-muted">
+        <span aria-hidden className={`h-2 w-2 shrink-0 rounded-pill ${ponto}`} />
+        <Icone size={14} weight="duotone" aria-hidden className="shrink-0 text-fg-subtle" />
+        {rotulo}
+      </p>
+      <p className="mt-1.5 font-numeric text-h3 font-semibold leading-none tabular-nums text-fg">
         {fmtMoeda(valor)}
       </p>
-      <p className="mt-3 text-caption leading-relaxed text-fg-subtle">
-        {pct === null ? 'Sem despesas no período ainda.' : `${fmtPct(pct)} do total de despesas.`}
+      <p className="mt-1.5 font-numeric text-caption tabular-nums text-fg-subtle">
+        {pct === null ? 'sem lançamentos' : `${fmtPct(pct)} do total`} · {qtd}{' '}
+        {qtd === 1 ? 'lançamento' : 'lançamentos'}
       </p>
-    </article>
+    </div>
   );
 }
 
@@ -194,24 +194,63 @@ export default function DespesasPage() {
         acao={<VoltarPainel />}
       />
 
-      {/* Resumo: total fixas × variáveis (sempre visível; zera honesto). */}
-      <section className="mb-6 grid gap-3.5 sm:grid-cols-2">
-        <CardTotal
-          titulo="Despesas fixas"
-          valor={porTipo.fixa.total}
-          qtd={porTipo.fixa.qtd}
-          pct={pctFixa}
-          destaque
-          Icone={Repeat}
-        />
-        <CardTotal
-          titulo="Despesas variáveis"
-          valor={porTipo.variavel.total}
-          qtd={porTipo.variavel.qtd}
-          pct={pctVariavel}
-          destaque={false}
-          Icone={CurrencyDollar}
-        />
+      {/* O INSTRUMENTO da tela: arco duplo com a proporção fixa × variável —
+          quanto do gasto é compromisso recorrente e quanto respira com o mês.
+          Sempre visível (zera honesto: sem dados, o arco fica no trilho neutro). */}
+      <section
+        aria-label="Proporção entre despesas fixas e variáveis"
+        className="mb-6 rounded-panel border border-border bg-surface-raised p-6 shadow-sm"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="inline-flex items-center gap-2 text-small font-medium text-fg">
+            <ChartDonut size={18} weight="duotone" aria-hidden className="text-primary" />
+            Fixas × variáveis
+          </h2>
+          <span className="font-numeric text-caption tabular-nums text-fg-subtle">
+            {qtdTotal} {qtdTotal === 1 ? 'lançamento' : 'lançamentos'}
+          </span>
+        </div>
+
+        <div className="mt-5 flex flex-col items-center gap-x-8 gap-y-5 sm:flex-row">
+          <div className="flex shrink-0 flex-col items-center">
+            <ArcoProporcao
+              fracao={pctFixa !== null ? pctFixa / 100 : 0}
+              vazio={pctFixa === null}
+              corA="var(--primary)"
+              corB="var(--border-strong)"
+              ariaLabel={
+                pctFixa === null
+                  ? 'Sem despesas no período ainda'
+                  : `Despesas: ${fmtPct(pctFixa)} fixas e ${fmtPct(pctVariavel ?? 0)} variáveis`
+              }
+              className="max-w-[10rem]"
+            >
+              <span className="font-numeric text-h3 font-semibold leading-none tabular-nums text-fg">
+                {pctFixa === null ? '—' : fmtPct(pctFixa)}
+              </span>
+            </ArcoProporcao>
+            <span className="mt-1 text-caption text-fg-subtle">fixas</span>
+          </div>
+
+          <div className="grid w-full flex-1 grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+            <LegendaSegmento
+              rotulo="Despesas fixas"
+              valor={porTipo.fixa.total}
+              qtd={porTipo.fixa.qtd}
+              pct={pctFixa}
+              ponto="bg-primary"
+              Icone={Repeat}
+            />
+            <LegendaSegmento
+              rotulo="Despesas variáveis"
+              valor={porTipo.variavel.total}
+              qtd={porTipo.variavel.qtd}
+              pct={pctVariavel}
+              ponto="bg-border-strong"
+              Icone={CurrencyDollar}
+            />
+          </div>
+        </div>
       </section>
 
       {/* Faixa de total geral: a leitura única que a aba 💸 sempre mostra. */}
@@ -236,7 +275,7 @@ export default function DespesasPage() {
         <EmptyState
           icon={Receipt}
           titulo="Aguardando dados"
-          descricao="O módulo de despesas ainda não tem fonte no ambiente de TESTE. Aplicar a migration 0019 (financeiro/gestão) no TEST cria a tabela de despesas — então esta tela passa a listar fixas e variáveis sozinha, sem mudar nada aqui."
+          descricao="Este módulo liga sozinho quando você começar a lançar os gastos da oficina — aluguel, energia, material, marketing. Nada precisa ser configurado aqui."
         />
       ) : !temDados ? (
         <EmptyState
@@ -263,11 +302,10 @@ export default function DespesasPage() {
       <p className="mt-8 text-caption leading-relaxed text-fg-subtle">
         {aguardandoDados ? (
           <>
-            Esta tela já está pronta: ela lê a tabela <span className="text-fg-muted">despesas</span>{' '}
-            por competência e degrada para{' '}
-            <span className="text-fg-muted">aguardando dados</span> enquanto a fonte não existe — sem
-            erro e sem número inventado. Aplique a migration 0019 no TEST para destravar fixas e
-            variáveis.
+            Esta tela já está pronta: ela lê as despesas por competência e mostra{' '}
+            <span className="text-fg-muted">aguardando dados</span> enquanto não houver lançamentos —
+            sem erro e sem número inventado. Quando os gastos começarem a entrar, fixas e variáveis
+            aparecem sozinhas.
           </>
         ) : (
           <>

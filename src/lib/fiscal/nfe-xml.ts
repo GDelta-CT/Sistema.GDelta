@@ -101,6 +101,17 @@ export function parseNfeXml(conteudo: string): NfeParseResultado {
     return { ok: false, erro: 'O arquivo está vazio. Selecione o XML da nota.' };
   }
 
+  // Defesa (billion laughs): rejeita DTD antes de parsear. O DOMParser do
+  // navegador não resolve entidade EXTERNA (sem XXE), mas expansão de entidade
+  // INTERNA declarada num <!DOCTYPE> poderia travar a aba. Uma NF-e válida nunca
+  // traz DOCTYPE — então recusar é seguro e barra o vetor de imediato.
+  if (/<!DOCTYPE/i.test(texto0)) {
+    return {
+      ok: false,
+      erro: 'Este XML contém DOCTYPE e não é aceito. Use o arquivo .xml original da nota.',
+    };
+  }
+
   let doc: Document;
   try {
     doc = new DOMParser().parseFromString(texto0, 'application/xml');

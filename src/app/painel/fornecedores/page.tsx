@@ -20,6 +20,7 @@ import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { StatusChip } from '@/components/ui/status-chip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Chip } from '@/components/ui/chip';
+import { Medidor } from '@/components/ui/medidor';
 import {
   carregarFornecedoresContasPagar,
   STATUS_CONTA_APPEARANCE,
@@ -34,6 +35,8 @@ type Estado = 'carregando' | 'pronto';
 
 const fmtMoeda = (n: number) =>
   n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+
+const fmtPct = (n: number) => `${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 
 /** Formata uma data ISO (YYYY-MM-DD) como dd/mm/aaaa sem fuso (date puro). */
 const fmtData = (iso: string): string => {
@@ -56,7 +59,13 @@ function LinhaConta({ conta }: { conta: ContaPagarEnriquecida }) {
   const Icone = ICONE_STATUS[conta.statusExibicao];
 
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+    /* Título vencido ganha fundo de alerta sutil — o chip "Vencida" (ícone +
+       label) continua sendo quem nomeia o estado; a cor nunca fica sozinha. */
+    <li
+      className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5 ${
+        conta.statusExibicao === 'vencida' ? 'bg-danger-tint/50' : ''
+      }`}
+    >
       {/* Descrição + categoria do título. */}
       <div className="min-w-0 flex-1">
         <p className="truncate text-small font-medium text-fg">{conta.descricao}</p>
@@ -148,6 +157,7 @@ function CardResumo({
   medalhao,
   trilho,
   cor,
+  instrumento,
 }: {
   rotulo: string;
   ajuda: string;
@@ -156,6 +166,8 @@ function CardResumo({
   medalhao: string;
   trilho: string;
   cor: string;
+  /** Instrumento opcional ao lado do número-herói (ex.: medidor de risco). */
+  instrumento?: React.ReactNode;
 }) {
   return (
     <article className="relative overflow-hidden rounded-panel border border-border bg-surface-raised p-6 shadow-sm">
@@ -169,9 +181,12 @@ function CardResumo({
           <Icone size={18} weight="duotone" />
         </span>
       </div>
-      <p className={`mt-3 font-numeric text-metric leading-none tracking-tight tabular-nums ${cor}`}>
-        {valor}
-      </p>
+      <div className="mt-3 flex items-end justify-between gap-4">
+        <p className={`font-numeric text-metric leading-none tracking-tight tabular-nums ${cor}`}>
+          {valor}
+        </p>
+        {instrumento}
+      </div>
       <p className="mt-3 text-caption leading-relaxed text-fg-subtle">{ajuda}</p>
     </article>
   );
@@ -201,6 +216,12 @@ export default function FornecedoresPage() {
 
   const { resumo, grupos, aguardandoDados } = dados;
 
+  // % do que está em aberto que JÁ venceu (o vencido é subconjunto do aberto):
+  // é o contador de risco da tela — quanto do que a oficina deve passou do prazo.
+  const pctVencido =
+    resumo.totalAberto > 0 ? (resumo.totalVencido / resumo.totalAberto) * 100 : null;
+  const temVencidas = resumo.totalVencido > 0;
+
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
@@ -214,7 +235,7 @@ export default function FornecedoresPage() {
         <EmptyState
           icon={Storefront}
           titulo="Aguardando dados"
-          descricao="O cadastro de fornecedores e as contas a pagar nascem da migration 0019 — aplique-a no TEST e os títulos aparecem aqui, agrupados por fornecedor, com o total em aberto e o vencido."
+          descricao="Este módulo liga sozinho quando você cadastrar fornecedores e lançar as contas a pagar — os títulos aparecem agrupados por fornecedor, com o total em aberto e o vencido."
         />
       ) : (
         <>
@@ -245,12 +266,36 @@ export default function FornecedoresPage() {
               valor={fmtMoeda(resumo.totalVencido)}
               Icone={WarningCircle}
               medalhao={
-                resumo.totalVencido > 0
-                  ? 'bg-danger-tint text-danger'
-                  : 'bg-success-tint text-success'
+                temVencidas ? 'bg-danger-tint text-danger' : 'bg-success-tint text-success'
               }
-              trilho={resumo.totalVencido > 0 ? 'bg-danger/40' : 'bg-success/40'}
-              cor={resumo.totalVencido > 0 ? 'text-danger' : 'text-fg'}
+              trilho={temVencidas ? 'bg-danger/40' : 'bg-success/40'}
+              cor={temVencidas ? 'text-danger' : 'text-fg'}
+              instrumento={
+                pctVencido === null ? undefined : (
+                  /* O MEDIDOR de risco: quanto do aberto já passou do prazo. */
+                  <div className="flex shrink-0 flex-col items-center">
+                    <Medidor
+                      fracao={pctVencido / 100}
+                      traco={temVencidas ? 'var(--danger)' : 'var(--success)'}
+                      ariaLabel={
+                        temVencidas
+                          ? `${fmtPct(pctVencido)} do que está em aberto já venceu`
+                          : 'Nada vencido — contas em dia'
+                      }
+                      className="max-w-[5.5rem]"
+                    >
+                      <span
+                        className={`font-numeric text-small font-semibold tabular-nums ${
+                          temVencidas ? 'text-danger' : 'text-success'
+                        }`}
+                      >
+                        {fmtPct(pctVencido)}
+                      </span>
+                    </Medidor>
+                    <span className="mt-0.5 text-caption text-fg-subtle">do aberto</span>
+                  </div>
+                )
+              }
             />
           </section>
 
@@ -286,13 +331,13 @@ export default function FornecedoresPage() {
         </>
       )}
 
-      {/* Honestidade de medição: a fonte e o que ainda depende da migration. */}
+      {/* Honestidade de medição: de onde nascem os números e como "vencido" é lido. */}
       <p className="mt-8 text-caption leading-relaxed text-fg-subtle">
         Os títulos vêm do cadastro de fornecedores e das contas a pagar. Um título em aberto com
         vencimento anterior a hoje é marcado como{' '}
-        <span className="text-danger">vencido</span>. Enquanto a migration 0019 não estiver aplicada
-        no TEST, a tela mostra <span className="text-fg-muted">aguardando dados</span> — então
-        preenche sozinha, sem mudar nada aqui.
+        <span className="text-danger">vencido</span>. Enquanto não houver lançamentos, a tela mostra{' '}
+        <span className="text-fg-muted">aguardando dados</span> — então preenche sozinha, sem mudar
+        nada aqui.
       </p>
     </main>
   );
