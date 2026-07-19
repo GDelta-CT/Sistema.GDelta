@@ -15,6 +15,7 @@ import { PainelSkeleton } from '@/components/skeleton';
 import { PageHeader } from '@/components/ui/page-header';
 import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { StatusChip } from '@/components/ui/status-chip';
+import { Medidor } from '@/components/ui/medidor';
 import {
   carregarKpis,
   ORDEM_KPIS,
@@ -91,6 +92,14 @@ const ACENTO_STATUS: Record<KpiStatus, string> = {
   aguardando: 'bg-border-strong',
 };
 
+/** Cor do traço do Medidor (arco) por status — token/var, nunca cor crua. */
+const TRACO_STATUS: Record<KpiStatus, string> = {
+  atingida: 'var(--success)',
+  atencao: 'var(--warning)',
+  abaixo: 'var(--danger)',
+  aguardando: 'var(--border-strong)',
+};
+
 /* ─────────────────────────── Card de KPI ──────────────────────────── */
 
 function CardKpi({ kpi }: { kpi: KpiResultado }) {
@@ -123,22 +132,28 @@ function CardKpi({ kpi }: { kpi: KpiResultado }) {
         {aguardando || kpi.valor === null ? '—' : fmtValor(kpi.valor, meta.unidade)}
       </p>
 
-      {/* Linha de meta + barra de atingimento. */}
-      <div className="mt-4 space-y-2">
-        <div className="flex items-baseline justify-between gap-3 text-caption">
-          <span className="text-fg-subtle">Meta</span>
-          <span className="font-numeric font-medium text-fg-muted">
-            {rotuloMeta(kpi.meta, meta.unidade)}
-          </span>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-pill bg-surface-sunken">
-          <div
-            className={`h-full origin-left rounded-pill transition-transform duration-500 ease-default ${
-              aguardando ? 'bg-border-strong' : ACENTO_STATUS[kpi.status]
+      {/* Mostrador de atingimento (a assinatura GDelta) + meta. O arco preenche
+          a fração da meta atingida; o % vive no centro, o alvo ao lado. */}
+      <div className="mt-4 flex items-center gap-4">
+        <Medidor
+          fracao={progresso / 100}
+          traco={aguardando ? 'var(--border-strong)' : TRACO_STATUS[kpi.status]}
+          ariaLabel={`${meta.nome}: ${aguardando ? 'aguardando dados' : `${progresso}% da meta`}`}
+          className="max-w-[6.5rem] shrink-0"
+        >
+          <span
+            className={`font-numeric text-body font-semibold tabular-nums ${
+              aguardando ? 'text-fg-subtle' : TEXTO_STATUS[kpi.status]
             }`}
-            style={{ transform: `scaleX(${progresso / 100})` }}
-            aria-hidden
-          />
+          >
+            {aguardando ? '—' : `${progresso}%`}
+          </span>
+        </Medidor>
+        <div className="min-w-0 flex-1 text-caption">
+          <p className="text-fg-subtle">Meta</p>
+          <p className="font-numeric font-medium text-fg-muted">
+            {rotuloMeta(kpi.meta, meta.unidade)}
+          </p>
         </div>
       </div>
 
