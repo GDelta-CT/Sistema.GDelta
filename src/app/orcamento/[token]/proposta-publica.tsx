@@ -111,7 +111,8 @@ export function PropostaPublicaView({ token }: { token: string }) {
   }, [token]);
 
   useEffect(() => {
-    carregar();
+    const timer = window.setTimeout(() => void carregar(), 0);
+    return () => window.clearTimeout(timer);
   }, [carregar]);
 
   async function aprovar() {

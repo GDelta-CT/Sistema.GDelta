@@ -17,7 +17,10 @@ export function ThemeToggle() {
 
   // Pós-hidratação: sincroniza o estado com a classe que o anti-flash já aplicou.
   useEffect(() => {
-    setIsDark(document.documentElement.classList.contains('dark'));
+    const frame = window.requestAnimationFrame(() => {
+      setIsDark(document.documentElement.classList.contains('dark'));
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   function toggle() {

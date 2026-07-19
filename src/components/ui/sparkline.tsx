@@ -32,7 +32,8 @@ export function Sparkline({
   // traço simplesmente aparece completo — nunca some.
   const [revelado, setRevelado] = useState(false);
   useEffect(() => {
-    setRevelado(true);
+    const frame = window.requestAnimationFrame(() => setRevelado(true));
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   const LARGURA = 200;

@@ -17,7 +17,6 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Medidor } from '@/components/ui/medidor';
 import {
   carregarAging,
-  ORDEM_FAIXAS,
   ROTULO_FAIXA,
   AJUDA_FAIXA,
   ROTULO_LADO,

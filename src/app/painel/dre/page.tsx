@@ -13,7 +13,6 @@ import {
   carregarDre,
   DRE_META,
   type Dre,
-  type DreChave,
   type DreLinha,
   type DreDerivado,
   type DrePapel,

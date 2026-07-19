@@ -49,22 +49,18 @@ function lerOficinaIdDoJWT(token: string): string | null {
 
 export default function PainelPage() {
   const router = useRouter();
-  const [estado, setEstado] = useState<Estado>('carregando');
-  const [oficinas, setOficinas] = useState<Oficina[]>([]);
-  const [oficinaIdJWT, setOficinaIdJWT] = useState<string | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
+  const [estado, setEstado] = useState<Estado>(DEMO ? 'pronto' : 'carregando');
+  const [oficinas, setOficinas] = useState<Oficina[]>(
+    DEMO ? [{ id: DEMO_IDENTIDADE.oficinaId, nome: DEMO_IDENTIDADE.oficinaNome }] : []
+  );
+  const [oficinaIdJWT, setOficinaIdJWT] = useState<string | null>(DEMO ? DEMO_IDENTIDADE.oficinaId : null);
+  const [email, setEmail] = useState<string | null>(DEMO ? DEMO_IDENTIDADE.email : null);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     // MODO DEMO: identidade fake + oficina demo, sem tocar no Supabase nem
     // redirecionar. O painel abre direto para a apresentação.
-    if (DEMO) {
-      setEmail(DEMO_IDENTIDADE.email);
-      setOficinaIdJWT(DEMO_IDENTIDADE.oficinaId);
-      setOficinas([{ id: DEMO_IDENTIDADE.oficinaId, nome: DEMO_IDENTIDADE.oficinaNome }]);
-      setEstado('pronto');
-      return;
-    }
+    if (DEMO) return;
     const sb = getSupabase();
     sb.auth.getSession().then(async ({ data }) => {
       const sessao = data.session;

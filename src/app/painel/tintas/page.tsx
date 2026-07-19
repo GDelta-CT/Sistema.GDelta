@@ -310,7 +310,8 @@ function FormulaBases({
   }, [formula.id]);
 
   useEffect(() => {
-    recarregar();
+    const timer = window.setTimeout(() => void recarregar(), 0);
+    return () => window.clearTimeout(timer);
   }, [recarregar]);
 
   // Nome/unidade/custo da base, resolvidos pelo estoque (sem digitação dupla).

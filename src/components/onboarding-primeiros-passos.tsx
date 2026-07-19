@@ -20,22 +20,15 @@ type Estado = 'carregando' | 'pronto';
  * completo e não renderiza (a demo mostra o app cheio, não o onboarding).
  */
 export function OnboardingPrimeirosPassos() {
-  const [estado, setEstado] = useState<Estado>('carregando');
-  const [temCliente, setTemCliente] = useState(false);
-  const [temVeiculo, setTemVeiculo] = useState(false);
-  const [temOrcamento, setTemOrcamento] = useState(false);
+  const [estado, setEstado] = useState<Estado>(DEMO ? 'pronto' : 'carregando');
+  const [temCliente, setTemCliente] = useState(DEMO);
+  const [temVeiculo, setTemVeiculo] = useState(DEMO);
+  const [temOrcamento, setTemOrcamento] = useState(DEMO);
 
   useEffect(() => {
     let vivo = true;
 
-    if (DEMO) {
-      // Demo já vem populado — nada a onboardar.
-      setTemCliente(true);
-      setTemVeiculo(true);
-      setTemOrcamento(true);
-      setEstado('pronto');
-      return;
-    }
+    if (DEMO) return;
 
     Promise.all([listarClientes(), listarVeiculos(), listarOrcamentos()])
       .then(([c, v, o]) => {

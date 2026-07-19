@@ -32,7 +32,6 @@ import { PainelSkeleton } from '@/components/skeleton';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusChip } from '@/components/ui/status-chip';
 import { Chip } from '@/components/ui/chip';
-import type { ChipTone } from '@/lib/status';
 
 /* ─────────────────────────── helpers de formatação ───────────────────────── */
 
@@ -42,9 +41,6 @@ const fmtNum = (n: number) =>
 
 /** Limite de tamanho do XML (NF-e real raramente passa de poucas centenas de KB). */
 const MAX_BYTES = 5 * 1024 * 1024;
-
-const inp =
-  'min-h-11 w-full rounded-control border border-border bg-surface px-3 py-2 text-small text-fg outline-none transition-colors placeholder:text-fg-subtle focus:border-primary';
 
 const iconeCategoria: Record<CategoriaEstoque, Icon> = {
   peca: Package,
@@ -501,7 +497,6 @@ function ResultadoImportacao({
   const tudoOk = resultado.falhas === 0 && resultado.gravadas > 0;
   const tudoFalhou = resultado.gravadas === 0;
 
-  const tom: ChipTone = tudoOk ? 'success' : tudoFalhou ? 'danger' : 'warning';
   const Icone = tudoOk ? CheckCircle : WarningCircle;
 
   return (

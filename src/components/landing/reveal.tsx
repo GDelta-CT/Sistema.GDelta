@@ -51,14 +51,9 @@ export function Reveal({
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (reduce) {
-      setShown(true);
-      return;
-    }
+    if (reduce) return;
 
     // Há motion permitido: arma o estado inicial escondido e observa a entrada.
-    setArmed(true);
-
     const io = new IntersectionObserver(
       (entries, obs) => {
         for (const entry of entries) {
@@ -71,8 +66,14 @@ export function Reveal({
       { rootMargin: '0px 0px -10% 0px', threshold: 0.12 },
     );
 
-    io.observe(node);
-    return () => io.disconnect();
+    const frame = window.requestAnimationFrame(() => {
+      setArmed(true);
+      io.observe(node);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      io.disconnect();
+    };
   }, []);
 
   const hidden = armed && !shown;
