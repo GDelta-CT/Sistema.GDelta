@@ -1,0 +1,58 @@
+# Advisors do Supabase (TESTE) — revisão e plano de hardening · 2026-07-19
+
+> Fonte: Security Advisor + Performance Advisor do projeto **TESTE**
+> `zivdqykrppatcgdezvqu` (leitura pura via MCP, `read_only`). Nada foi aplicado
+> no banco. O hardening está pronto em
+> `supabase/migrations/20260601002400_hardening_advisors.sql`, aguardando
+> revisão do fundador (mexe em RLS/GRANTs → regra do CLAUDE.md §7).
+
+## Veredito geral
+
+Nenhum achado é vazamento de dado ou furo de isolamento. O multi-tenant está
+íntegro: 21 policies de RLS ativas, todas amarradas ao `oficina_id` do JWT,
+`FORCE RLS` aplicado, funções com `search_path` pinado. Os achados são
+(1) otimização de plano de execução das policies, (2) um índice de FK faltando e
+(3) confirmações de intenção nas duas RPCs do link público de orçamento.
+
+## Security Advisor — 5 achados (todos WARN)
+
+| # | Achado | O que significa | Decisão |
+|---|--------|-----------------|---------|
+| 1–2 | `anon` pode executar `orcamento_publico` / `aprovar_orcamento_publico` (SECURITY DEFINER) | O linter avisa sempre que função privilegiada é chamável sem login | **Intencional — é a feature.** O cliente da oficina abre a proposta pelo link sem criar conta; o segredo é o `share_token` (uuid aleatório, não adivinhável). Ambas já rodam com `search_path = ''`. A 0024 pina os GRANTs em código (PUBLIC revogado; `anon`/`authenticated` explícitos) para a intenção ficar auditável |
+| 3–4 | `authenticated` pode executar as mesmas RPCs | Idem, para usuário logado | **Intencional** — o dono logado também pode abrir o próprio link |
+| 5 | Leaked Password Protection desligada | O Auth pode recusar senhas que já vazaram na internet (checagem HaveIBeenPwned) | **Tarefa do FUNDADOR no painel** (config de Auth, não é SQL): Dashboard → Authentication → Providers → Email → “Prevent use of leaked passwords” → ativar. 1 clique, sem efeito colateral |
+
+### Endurecimento extra incluído na 0024 (além do que o advisor pediu)
+
+`aprovar_orcamento_publico` hoje aprova a partir de **qualquer** estado não
+final — inclusive `rascunho`. A 0024 restringe: **só orçamento `enviado` pode
+ser aprovado pelo link**; rascunho devolve o status sem alterar nada. Alinha o
+banco ao fluxo real do app (enviar → cliente aprova) e fecha a janela de um
+rascunho ser aprovado por fora. *Mudança de comportamento pequena — revisar
+junto com a migration.*
+
+## Performance Advisor — 3 famílias
+
+| Família | Qtde | Decisão |
+|---------|------|---------|
+| `auth_rls_initplan` (WARN) — policies reavaliam `auth.jwt()` a cada **linha** | 21 policies | **Corrigir na 0024**: embrulhar em `(select auth.jwt())` → o Postgres avalia 1x por query. Mesma segurança, plano melhor. É a correção mais valiosa do lote: afeta toda listagem do app |
+| `unindexed_foreign_keys` (INFO) — FK `user_oficinas.oficina_id` sem índice | 1 | **Corrigir na 0024**: `idx_user_oficinas_oficina` |
+| `unused_index` (INFO) — índices nunca usados | ~40 | **Ignorar por ora.** O banco é jovem e quase sem tráfego; “nunca usado” aqui só mede idade. Reavaliar depois do piloto com carga real. Não derrubar índice de FK/tenant por estatística prematura |
+
+## Como aplicar (quando o fundador aprovar)
+
+1. Revisar o diff da `20260601002400_hardening_advisors.sql` (blocos A/B/C).
+2. Aplicar **no TESTE** (`zivdqykrppatcgdezvqu`) via `apply_migration`.
+3. Validar: login + listagens funcionando; link público abre e aprova só
+   orçamento `enviado`; re-rodar os advisors (as 22 WARNs de performance e as
+   4 de RPC devem sumir ou virar “accepted”).
+4. Fundador ativa a Leaked Password Protection no painel (achado #5).
+5. Só então, com OK explícito e ref conferido, considerar PROD
+   (`oycgiebdeoffjbcqycef`).
+
+## O que NÃO fazer
+
+- Não trocar as RPCs para `SECURITY INVOKER` — quebraria o link público
+  (anon não passa no RLS, e é exatamente por isso que a função é DEFINER).
+- Não apagar os índices “unused” agora.
+- Nada disso encosta em Totem ou Eita Peças (outros produtos, fora do escopo).
