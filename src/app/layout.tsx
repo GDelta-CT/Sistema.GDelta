@@ -5,8 +5,9 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import "./globals.css";
 
 // Anti-flash: roda antes do paint, define a classe `dark` no <html> a partir do
-// tema salvo (ou da preferência do SO) para não piscar o tema errado na carga.
-const temaScript = `(function(){try{var t=localStorage.getItem('tema');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList[d?'add':'remove']('dark');}catch(e){}})();`;
+// tema salvo. PADRÃO = ESCURO ("modo oficina" — direção aprovada pelo fundador,
+// referência Eita Peças: aço industrial). Claro só quando o usuário escolher.
+const temaScript = `(function(){try{var t=localStorage.getItem('tema');var d=t!=='light';document.documentElement.classList[d?'add':'remove']('dark');}catch(e){document.documentElement.classList.add('dark');}})();`;
 
 // Fontes self-hosted (sem @import render-blocking). Variáveis consumidas pelos tokens.
 const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display", display: "swap" });
