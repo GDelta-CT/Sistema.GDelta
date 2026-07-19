@@ -18,6 +18,7 @@
  * `indisponivel` em vez de quebrar a página.
  */
 
+import { DEMO } from '@/lib/demo/mode';
 import { getSupabase } from './client';
 
 /** Status que o cliente pode enxergar (sem nuance interna). */
@@ -231,6 +232,11 @@ function normalizarProposta(raw: unknown): PropostaPublica | null {
 export async function buscarOrcamentoPublico(token: string): Promise<PropostaResultado> {
   const p_token = (token ?? '').trim();
   if (!p_token) return { status: 'nao_encontrado' };
+  if (DEMO) {
+    const { PROPOSTAS_PUBLICAS_DEMO } = await import('@/lib/demo/dataset');
+    const proposta = PROPOSTAS_PUBLICAS_DEMO[p_token];
+    return proposta ? { status: 'success', data: proposta } : { status: 'nao_encontrado' };
+  }
   try {
     const { data, error } = (await withTimeout(
       getSupabase().rpc('orcamento_publico', { p_token })
@@ -289,6 +295,17 @@ function interpretarStatusAprovacao(data: unknown): AprovacaoResultado {
 export async function aprovarOrcamentoPublico(token: string): Promise<AprovacaoResultado> {
   const p_token = (token ?? '').trim();
   if (!p_token) return { status: 'nao_encontrado' };
+  if (DEMO) {
+    const { PROPOSTAS_PUBLICAS_DEMO } = await import('@/lib/demo/dataset');
+    const proposta = PROPOSTAS_PUBLICAS_DEMO[p_token];
+    if (!proposta) return { status: 'nao_encontrado' };
+    if (proposta.status === 'recusado') {
+      return { status: 'ja_decidido', statusAtual: 'recusado' };
+    }
+    // A tela atualiza o estado para aprovado. O dataset segue imutável e nada
+    // é persistido, como prometido pela faixa do modo demonstração.
+    return { status: 'success' };
+  }
   try {
     const { data, error } = (await withTimeout(
       getSupabase().rpc('aprovar_orcamento_publico', { p_token })

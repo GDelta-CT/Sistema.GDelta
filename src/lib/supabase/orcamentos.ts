@@ -173,9 +173,12 @@ export async function listarOrcamentos(): Promise<FetchState<OrcamentoLinha[]>> 
  * Retorna `id -> share_token` apenas para os orçamentos que já têm token.
  */
 export async function listarShareTokens(): Promise<Record<string, string>> {
-  // MODO DEMO: sem tokens públicos reais — mapa vazio (a tela mostra o estado
-  // honesto no botão de WhatsApp), sem tocar no Supabase.
-  if (DEMO) return {};
+  // MODO DEMO: tokens locais e determinísticos liberam a apresentação completa
+  // (WhatsApp + visão do cliente) sem tocar no Supabase.
+  if (DEMO) {
+    const { SHARE_TOKENS_DEMO } = await import('@/lib/demo/dataset');
+    return SHARE_TOKENS_DEMO;
+  }
   try {
     const { data, error } = (await withTimeout(
       getSupabase().from('orcamentos').select('id, share_token')

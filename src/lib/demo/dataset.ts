@@ -19,6 +19,7 @@
 import type { Cliente } from '@/lib/supabase/clientes';
 import type { VeiculoComCliente } from '@/lib/supabase/veiculos';
 import type { OrcamentoLinha } from '@/lib/supabase/orcamentos';
+import type { PropostaPublica } from '@/lib/supabase/orcamento-publico';
 import type { OsComercialComRefs, PatioLinha } from '@/lib/supabase/os-comercial';
 import {
   METAS,
@@ -364,6 +365,66 @@ export const ORCAMENTOS_DEMO: OrcamentoLinha[] = [
     ],
   },
 ];
+
+/**
+ * Tokens UUID determinísticos para a apresentação do ciclo DONO → CLIENTE.
+ * São inteiramente locais: não autenticam nada e nunca chegam ao Supabase.
+ * Orçamentos recusados ficam sem compartilhamento para espelhar a regra real.
+ */
+export const SHARE_TOKENS_DEMO: Record<string, string> = Object.fromEntries(
+  ORCAMENTOS_DEMO
+    .filter((orcamento) => orcamento.status !== 'recusado')
+    .map((orcamento, indice) => [
+      orcamento.id,
+      `00000000-0000-4000-8000-${String(indice + 1).padStart(12, '0')}`,
+    ])
+);
+
+const DESCRICOES_PROPOSTA_DEMO = [
+  'Peças e componentes para o reparo',
+  'Serviços de funilaria e preparação',
+  'Pintura, materiais e acabamento',
+];
+
+/**
+ * Visão segura do cliente: contém somente preços de VENDA. Custo, margem e
+ * lucro não existem neste objeto, tal como na RPC pública da migration 0021.
+ */
+export const PROPOSTAS_PUBLICAS_DEMO: Record<string, PropostaPublica> =
+  Object.fromEntries(
+    ORCAMENTOS_DEMO.flatMap((orcamento) => {
+      const token = SHARE_TOKENS_DEMO[orcamento.id];
+      if (!token) return [];
+
+      const cliente = CLIENTES_DEMO.find((itemCliente) => itemCliente.id === orcamento.cliente_id);
+      const placa = orcamento.veiculo?.placa ?? null;
+      const veiculo = VEICULOS_DEMO.find((itemVeiculo) => itemVeiculo.placa === placa);
+      const desconto = Number(orcamento.desconto ?? 0);
+      const totalBruto = orcamento.itens.reduce(
+        (soma, itemOrcamento) => soma + Number(itemOrcamento.total_venda),
+        0
+      );
+
+      const proposta: PropostaPublica = {
+        oficina_nome: 'GDelta Oficina Demo',
+        cliente_nome: cliente?.nome ?? orcamento.cliente?.nome ?? null,
+        veiculo_placa: placa,
+        veiculo_descricao: veiculo ? `${veiculo.marca} ${veiculo.modelo}` : null,
+        status: orcamento.status,
+        itens: orcamento.itens.map((itemOrcamento, indice) => ({
+          descricao: DESCRICOES_PROPOSTA_DEMO[indice] ?? `Serviço ${indice + 1}`,
+          quantidade: 1,
+          valor_unitario: Number(itemOrcamento.total_venda),
+          total: Number(itemOrcamento.total_venda),
+        })),
+        total: Math.max(0, totalBruto - desconto),
+        desconto,
+        criado_em: orcamento.criado_em,
+      };
+
+      return [[token, proposta] as const];
+    })
+  );
 
 /* ════════════════════════════════ OS COMERCIAL ═══════════════════════════ */
 /**
