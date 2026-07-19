@@ -77,10 +77,9 @@ export function calcularTotais(itens: LinhaCalc[], desconto = 0): Totais {
  * Piso de margem MÍNIMO (fração, 0–1). Abaixo dele o orçamento acende alerta de
  * perigo na tela — o reforço do diferencial "pare de vender no prejuízo".
  *
- * É uma `const` (default da oficina) deixada pronta para virar config por
- * oficina depois (ex.: ler de uma tabela `oficina_config` e cair neste valor
- * quando ausente), SEM mexer na lógica de margem existente: `avaliarPisoMargem`
- * só LÊ o `margemPct` que `calcularTotais` já produziu e compara com o piso.
+ * É o fallback seguro usado enquanto a configuração da oficina (migration
+ * 0023) não estiver disponível. A tela passa o valor do tenant para
+ * `avaliarPisoMargem`, sem mexer na lógica de cálculo da margem.
  *
  * 0.15 = 15%. Escolhido abaixo da "meta" de 20% (faixa de atenção do semáforo
  * `statusMargem`): entre o piso e a meta é atenção; abaixo do piso é perigo.

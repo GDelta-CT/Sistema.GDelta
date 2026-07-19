@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Plus, Trash, CheckCircle, Warning, WarningCircle, ShieldCheck, XCircle, LockKey, ClipboardText, Receipt } from '@phosphor-icons/react';
 import { guardarSessao } from '@/lib/demo/session';
+import { DEMO } from '@/lib/demo/mode';
 import { listarClientes, type Cliente } from '@/lib/supabase/clientes';
 import { listarVeiculos, type VeiculoComCliente } from '@/lib/supabase/veiculos';
 import {
@@ -27,6 +28,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatusChip } from '@/components/ui/status-chip';
 import { statusOrcamento, statusOs, statusMargem, type ChipTone } from '@/lib/status';
 import { useAnimatedNumber } from '@/hooks/use-animated-number';
+import { obterMargemMinimaPct, salvarMargemMinimaPct } from '@/lib/supabase/oficina-config';
 
 type Estado = 'carregando' | 'pronto';
 type Linha = { tipo: TipoItem; descricao: string; quantidade: number; custo_unitario: number; venda_unitaria: number };
@@ -77,6 +79,10 @@ export default function OrcamentosPage() {
   const [itens, setItens] = useState<Linha[]>([linhaVazia()]);
   const [salvando, setSalvando] = useState(false);
   const [formErro, setFormErro] = useState<string | null>(null);
+  const [margemMinimaPct, setMargemMinimaPct] = useState(15);
+  const [margemMinimaRascunho, setMargemMinimaRascunho] = useState(15);
+  const [salvandoPiso, setSalvandoPiso] = useState(false);
+  const [avisoPiso, setAvisoPiso] = useState<{ tom: 'sucesso' | 'erro'; texto: string } | null>(null);
 
   const totais = calcularTotais(itens, desconto);
   // Semáforo de margem: rótulo + tom vêm da fonte única (statusMargem); a pele
@@ -85,7 +91,7 @@ export default function OrcamentosPage() {
   const sem = { ...margemSem, ...MARGEM_HERO[margemSem.tone] };
   // Semáforo de PISO de margem: avaliação PURA por cima da margem já calculada
   // (não recalcula nada). Acende o alerta de perigo quando cai abaixo do piso.
-  const piso = avaliarPisoMargem(totais.margemPct);
+  const piso = avaliarPisoMargem(totais.margemPct, margemMinimaRascunho / 100);
   const barW = Math.max(0, Math.min(100, totais.margemPct));
   const lucroAnim = useAnimatedNumber(totais.lucro);
   const margemAnim = useAnimatedNumber(totais.margemPct);
@@ -105,13 +111,19 @@ export default function OrcamentosPage() {
 
   const carregar = useCallback(async () => {
     setErro(null);
-    const [ro, rc, rv] = await Promise.all([listarOrcamentos(), listarClientes(), listarVeiculos()]);
-    const lista = ro.status === 'success' ? ro.data : [];
+    const [ro, rc, rv, pisoPct] = await Promise.all([
+      listarOrcamentos(),
+      listarClientes(),
+      listarVeiculos(),
+      obterMargemMinimaPct(),
+    ]);
     if (ro.status === 'success') setOrcamentos(ro.data);
     else if (ro.status === 'empty') setOrcamentos([]);
     else setErro(ro.message);
     setClientes(rc.status === 'success' ? rc.data : []);
     setVeiculos(rv.status === 'success' ? rv.data : []);
+    setMargemMinimaPct(pisoPct);
+    setMargemMinimaRascunho(pisoPct);
     setEstado('pronto');
 
     // Chip "OS-47 · aberta": UMA leitura em lote (listarOsComercial) indexada por
@@ -172,6 +184,26 @@ export default function OrcamentosPage() {
     setDesconto(0);
     setItens([linhaVazia()]);
     await carregar();
+  }
+
+  async function salvarPisoMargem() {
+    setSalvandoPiso(true);
+    setAvisoPiso(null);
+    const resultado = await salvarMargemMinimaPct(margemMinimaRascunho);
+    setSalvandoPiso(false);
+    if (resultado.status !== 'success') {
+      setAvisoPiso({
+        tom: 'erro',
+        texto: resultado.status === 'error' ? resultado.message : 'Não foi possível salvar o piso de margem.',
+      });
+      return;
+    }
+    setMargemMinimaPct(resultado.data);
+    setMargemMinimaRascunho(resultado.data);
+    setAvisoPiso({
+      tom: 'sucesso',
+      texto: DEMO ? 'Piso aplicado nesta demonstração; nenhum dado foi salvo.' : 'Piso de margem atualizado.',
+    });
   }
 
   // Aprovar = transformar a proposta em contrato. Mantém o contrato existente:
@@ -367,15 +399,56 @@ export default function OrcamentosPage() {
                 </p>
               )}
 
+              <div className="mt-3 rounded-control border border-border bg-surface-sunken p-3">
+                <div className="flex flex-wrap items-end gap-2">
+                  <label htmlFor="margem-minima" className="min-w-0 flex-1 text-caption text-fg-muted">
+                    Piso mínimo da oficina
+                    <span className="mt-1 flex h-10 items-center rounded-control border border-border bg-surface px-3 focus-within:border-primary">
+                      <input
+                        id="margem-minima"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        value={margemMinimaRascunho}
+                        onChange={(e) => setMargemMinimaRascunho(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+                        className="min-w-0 flex-1 bg-transparent text-right font-numeric text-small text-fg outline-none"
+                      />
+                      <span className="ml-1 text-small text-fg-subtle">%</span>
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={salvarPisoMargem}
+                    disabled={salvandoPiso || margemMinimaRascunho === margemMinimaPct}
+                    className="h-10 rounded-control border border-border px-3 text-caption font-semibold text-primary transition-[border-color,background-color] hover:border-primary/40 hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {salvandoPiso ? 'Salvando…' : 'Salvar piso'}
+                  </button>
+                </div>
+                {avisoPiso && (
+                  <p
+                    role={avisoPiso.tom === 'erro' ? 'alert' : 'status'}
+                    className={`mt-2 text-caption ${avisoPiso.tom === 'erro' ? 'text-danger' : 'text-success'}`}
+                  >
+                    {avisoPiso.texto}
+                  </p>
+                )}
+              </div>
+
               <div className="mt-5">
                 <div className="relative h-2.5 overflow-hidden rounded-pill bg-surface-sunken">
                   <div
                     className={`h-full w-full origin-left rounded-pill ${sem.bar} transition-transform duration-300 ease-default`}
                     style={{ transform: `scaleX(${barW / 100})` }}
                   />
-                  <div className="absolute inset-y-0 w-0.5 bg-border-strong" style={{ left: '20%' }} aria-hidden />
+                  <div
+                    className="absolute inset-y-0 w-0.5 bg-border-strong"
+                    style={{ left: `${Math.max(0, Math.min(100, piso.pisoPct))}%` }}
+                    aria-hidden
+                  />
                 </div>
-                <p className="mt-1.5 text-caption text-fg-subtle">meta de margem: 20%</p>
+                <p className="mt-1.5 text-caption text-fg-subtle">piso mínimo da oficina: {piso.pisoPct}%</p>
               </div>
 
               <dl className="mt-6 space-y-2.5 border-t border-border pt-4 text-small">
