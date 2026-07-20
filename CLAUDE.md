@@ -19,17 +19,28 @@ inteligente · Emissão de nota (NFS-e/NF-e via agregador) · Financeiro (DRE,
 ponto de equilíbrio, aging, markup real, semáforo, ranking, funil).
 
 **Este projeto NÃO é o Totem.** O **Totem** (chão de fábrica: apontamento +
-painel de produção) é **outro projeto, outro repositório** (`totem-apontamento`,
-construído no Antigravity). A convergência entre os dois é **fase futura** — não
-agora. **Nesta sessão, mexa SOMENTE no Sistema, neste repo (`Sistema.GDelta`).**
+painel de produção) é **outro produto e outro repositório** (`totem-apontamento`).
+A integração Sistema ↔ Totem é requisito do produto, mas deve acontecer por um
+contrato versionado de dados/API. **Nesta sessão, mexa SOMENTE no Sistema, neste
+repo (`Sistema.GDelta`)**; qualquer alteração direta no Totem exige escopo e
+autorização explícitos do fundador.
+
+**Eita Peças também é outro produto/projeto.** Pode servir como referência visual
+ou de domínio, mas seus arquivos, Git, Supabase e dados nunca são destino de
+comandos executados a partir deste repositório.
 
 ---
 
 ## 2. Diretrizes inegociáveis (decididas pelo fundador)
 
 1. **Lane:** só o Sistema GDelta, neste repo. **NÃO tocar no Totem** (outro repo).
-2. **Banco:** Supabase **NOVO e exclusivo do Sistema**. **NÃO usar o banco do
-   Totem.** Dois ambientes desde já — **TESTE** e **PROD**.
+2. **Banco:** hoje o Sistema usa Supabase **próprio** (TESTE e PROD — refs na
+   §3). **Direção decidida (2026-07-20): a integração com o Totem será por
+   BANCO ÚNICO** (ver `docs/design/integracao-sistema-totem.md` e a memória
+   `gdelta-banco-unico-decidido.md`) — o contrato de API antigo (dois bancos)
+   está obsoleto. Até a fusão ser executada com gate explícito do fundador, os
+   bancos seguem separados como estão; **NÃO usar/tocar no banco do Totem**
+   sem essa autorização explícita.
 3. **Ordem sagrada do multi-tenant:** auth real (Supabase Auth) + claim
    `oficina_id` dentro do JWT (**access token hook**) **ANTES** de qualquer
    política RLS. *O que travou o Totem foi RLS sem o claim no token — não repetir.*
@@ -78,10 +89,13 @@ commit**. Decisões deste tema seguem **`@legal-chief`** (LGPD) e **`@cyber-chie
 
 ## 3. Ambientes — REGRA CRÍTICA
 
-- **TESTE:** projeto Supabase exclusivo do Sistema. *(ref: a definir — fundador
-  fornece.)* É onde TODA migration roda **primeiro**.
-- **PROD:** projeto Supabase exclusivo do Sistema. *(ref: a definir — fundador
-  fornece.)* Só recebe migration **depois de validada no TESTE**.
+- **TESTE:** projeto Supabase exclusivo do Sistema, ref
+  **`zivdqykrppatcgdezvqu`**. É onde TODA migration roda **primeiro**.
+- **PROD:** projeto Supabase exclusivo do Sistema, ref
+  **`oycgiebdeoffjbcqycef`**. Só recebe migration **depois de validada no TESTE**.
+- O MCP rotineiro deve permanecer preso ao TESTE com `project_ref` e
+  `read_only=true`. Escritas exigem um fluxo separado, conferência do ref e
+  autorização compatível com esta seção.
 - **NUNCA** rodar migration direto no PROD. **NUNCA** aplicar em PROD sem
   confirmação explícita do fundador.
 - Antes de QUALQUER escrita no banco: **confirmar o ref de destino** e mostrar ao

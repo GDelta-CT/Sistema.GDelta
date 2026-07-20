@@ -1,3 +1,8 @@
+> **OBSOLETO — decisão do fundador em 2026-07-20: a integração Sistema↔Totem é
+> por BANCO ÚNICO, não por API entre dois bancos.** Ver
+> `docs/design/integracao-sistema-totem.md` (modelo vigente) e a memória
+> `gdelta-banco-unico-decidido.md`. Este documento fica só como histórico.
+>
 > **CONTRATO — v1 proposta; nada implementado ainda.**
 > Este documento descreve a **interface (a costura) entre dois repositórios** — `sistema-gdelta`
 > (OS comercial) e `totem-gdelta` (OS operacional). Nenhum endpoint, cliente HTTP, fila de retry

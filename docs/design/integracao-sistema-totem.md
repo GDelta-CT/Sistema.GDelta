@@ -1,5 +1,11 @@
 # Brief de Integração — Sistema ↔ Totem (Banco Único GDelta)
 
+> **DECIDIDO pelo fundador em 2026-07-20: BANCO ÚNICO.** Este é o modelo oficial;
+> o Contrato de API de dois bancos (`docs/GDelta-Sistema_Contrato-API-Totem-Sistema.md`)
+> fica **obsoleto**. Ver memória `gdelta-banco-unico-decidido.md`. A execução segue
+> gated por fase (§ deste doc) — tocar no repo/banco do Totem continua exigindo
+> autorização explícita do fundador/Vasconage.
+>
 > **Status:** PLANEJAMENTO. Nada aqui foi aplicado. Nenhuma migration final foi escrita. Nenhum arquivo do Totem foi tocado (apenas Read/Grep/Glob). Não li `.env`/segredos.
 > **Convenção de responsabilidade:** **[LADO SISTEMA — eu]** = repo `C:\Users\Eliel\dev\Sistema-GDelta`, eu aplico. **[LADO TOTEM — dono]** = repo `C:\Users\Eliel\Documents\GDelta-Totem` (atenção: `Documents`, não OneDrive `Documentos`), READ-ONLY para mim; só o dono aplica.
 > **FATO** = lido em arquivo do repo. **INFERÊNCIA** = leitura/dedução minha, a confirmar por introspecção de banco.
