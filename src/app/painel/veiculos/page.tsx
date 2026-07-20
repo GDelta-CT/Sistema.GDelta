@@ -205,10 +205,11 @@ export default function VeiculosPage() {
                 id="cliente"
                 value={clienteId}
                 onChange={(e) => setClienteId(e.target.value)}
-                aria-label="Cliente"
+                aria-label="Dono do carro"
+                required
                 className={`${input} pl-10`}
               >
-                <option value="">Cliente (opcional)</option>
+                <option value="">Dono do carro (obrigatório)</option>
                 {clientes.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nome}

@@ -6,8 +6,8 @@ import Link from 'next/link';
 import { ArrowLeft, Plus, Trash, CheckCircle, Warning, WarningCircle, ShieldCheck, XCircle, LockKey, ClipboardText, Receipt } from '@phosphor-icons/react';
 import { guardarSessao } from '@/lib/demo/session';
 import { DEMO } from '@/lib/demo/mode';
-import { listarClientes, type Cliente } from '@/lib/supabase/clientes';
-import { listarVeiculos, type VeiculoComCliente } from '@/lib/supabase/veiculos';
+import { listarClientes, criarCliente, type Cliente, type TipoCliente } from '@/lib/supabase/clientes';
+import { listarVeiculos, criarVeiculo, normalizarPlaca, type VeiculoComCliente } from '@/lib/supabase/veiculos';
 import {
   listarOrcamentos,
   listarShareTokens,
@@ -82,6 +82,16 @@ export default function OrcamentosPage() {
   const [formErro, setFormErro] = useState<string | null>(null);
   const [margemMinimaPct, setMargemMinimaPct] = useState(15);
   const [margemMinimaRascunho, setMargemMinimaRascunho] = useState(15);
+
+  // Cadastro inline de cliente/veículo — cria SEM sair do orçamento. `null` =
+  // fechado; objeto = formulário aberto com seus campos. Resolve a dor de
+  // "pular de tela": cliente e veículo pertencem DENTRO do atendimento.
+  const [novoCliente, setNovoCliente] = useState<{ nome: string; tipo: TipoCliente; telefone: string } | null>(null);
+  const [novoVeiculo, setNovoVeiculo] = useState<{ placa: string; marca: string; modelo: string; cor: string } | null>(null);
+  const [salvandoCliente, setSalvandoCliente] = useState(false);
+  const [salvandoVeiculo, setSalvandoVeiculo] = useState(false);
+  const [erroNovoCliente, setErroNovoCliente] = useState<string | null>(null);
+  const [erroNovoVeiculo, setErroNovoVeiculo] = useState<string | null>(null);
   const [salvandoPiso, setSalvandoPiso] = useState(false);
   const [avisoPiso, setAvisoPiso] = useState<{ tom: 'sucesso' | 'erro'; texto: string } | null>(null);
 
@@ -285,6 +295,106 @@ export default function OrcamentosPage() {
     }
   }
 
+  // Cria o cliente e já o seleciona no orçamento, sem navegar. Em DEMO fabrica um
+  // registro efêmero (nada é salvo, mas o fluxo se demonstra); em produção grava
+  // pela camada de dados. Fecha o formulário no sucesso.
+  async function criarClienteInline() {
+    if (!novoCliente || salvandoCliente) return;
+    const nome = novoCliente.nome.trim();
+    if (!nome) {
+      setErroNovoCliente('Informe o nome do cliente.');
+      return;
+    }
+    setSalvandoCliente(true);
+    setErroNovoCliente(null);
+    if (DEMO) {
+      const c: Cliente = {
+        id: crypto.randomUUID(),
+        tipo: novoCliente.tipo,
+        nome,
+        documento: null,
+        email: null,
+        telefone: novoCliente.telefone.trim() || null,
+        observacoes: null,
+        ativo: true,
+        criado_em: new Date().toISOString(),
+      };
+      setClientes((xs) => [c, ...xs]);
+      setClienteId(c.id);
+      setNovoCliente(null);
+      setSalvandoCliente(false);
+      return;
+    }
+    const r = await criarCliente({ tipo: novoCliente.tipo, nome, telefone: novoCliente.telefone.trim() || null });
+    setSalvandoCliente(false);
+    if (r.status === 'success') {
+      setClientes((xs) => [r.data, ...xs]);
+      setClienteId(r.data.id);
+      setNovoCliente(null);
+    } else {
+      setErroNovoCliente(r.status === 'error' ? r.message : 'Não foi possível criar o cliente.');
+    }
+  }
+
+  // Cria o veículo (vinculado ao cliente selecionado, se houver) e o seleciona.
+  // Mesma lógica DEMO/produção do cliente.
+  async function criarVeiculoInline() {
+    if (!novoVeiculo || salvandoVeiculo) return;
+    // REGRA DO FUNDADOR: todo carro nasce com dono. Sem cliente selecionado,
+    // não cria — orienta a escolher/criar o cliente primeiro (ali do lado).
+    if (!clienteId) {
+      setErroNovoVeiculo('Todo carro precisa de dono: escolha ou crie o cliente primeiro (aqui do lado).');
+      return;
+    }
+    const placa = normalizarPlaca(novoVeiculo.placa);
+    if (placa.length < 7) {
+      setErroNovoVeiculo('Placa inválida (confira os 7 caracteres).');
+      return;
+    }
+    setSalvandoVeiculo(true);
+    setErroNovoVeiculo(null);
+    const donoNome = clientes.find((c) => c.id === clienteId)?.nome ?? null;
+    if (DEMO) {
+      const v: VeiculoComCliente = {
+        id: crypto.randomUUID(),
+        cliente_id: clienteId || null,
+        placa,
+        marca: novoVeiculo.marca.trim() || null,
+        modelo: novoVeiculo.modelo.trim() || null,
+        ano_modelo: null,
+        combustivel: null,
+        cor: novoVeiculo.cor.trim() || null,
+        chassi: null,
+        renavam: null,
+        fipe_codigo: null,
+        fipe_valor: null,
+        criado_em: new Date().toISOString(),
+        cliente: donoNome ? { nome: donoNome } : null,
+      };
+      setVeiculos((xs) => [v, ...xs]);
+      setVeiculoId(v.id);
+      setNovoVeiculo(null);
+      setSalvandoVeiculo(false);
+      return;
+    }
+    const r = await criarVeiculo({
+      placa,
+      cliente_id: clienteId || null,
+      marca: novoVeiculo.marca.trim() || null,
+      modelo: novoVeiculo.modelo.trim() || null,
+      cor: novoVeiculo.cor.trim() || null,
+    });
+    setSalvandoVeiculo(false);
+    if (r.status === 'success') {
+      const v: VeiculoComCliente = { ...r.data, cliente: donoNome ? { nome: donoNome } : null };
+      setVeiculos((xs) => [v, ...xs]);
+      setVeiculoId(v.id);
+      setNovoVeiculo(null);
+    } else {
+      setErroNovoVeiculo(r.status === 'error' ? r.message : 'Não foi possível criar o veículo.');
+    }
+  }
+
   if (estado === 'carregando') {
     return <PainelSkeleton maxWidth="max-w-5xl" />;
   }
@@ -312,19 +422,109 @@ export default function OrcamentosPage() {
           <div className="space-y-5 lg:col-span-7">
             <section className="rounded-card border border-border bg-surface p-5 shadow-sm">
               <p className="mb-3 text-overline uppercase tracking-[0.12em] text-fg-subtle">Cliente &amp; veículo</p>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <select value={clienteId} onChange={(e) => setClienteId(e.target.value)} className={`${inp} flex-1`} aria-label="Cliente">
-                  <option value="">Cliente (opcional)</option>
-                  {clientes.map((c) => (
-                    <option key={c.id} value={c.id}>{c.nome}</option>
-                  ))}
-                </select>
-                <select value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)} className={`${inp} flex-1`} aria-label="Veículo">
-                  <option value="">Veículo (opcional)</option>
-                  {veiculos.map((v) => (
-                    <option key={v.id} value={v.id}>{v.placa}{v.modelo ? ` · ${v.modelo}` : ''}</option>
-                  ))}
-                </select>
+              <div className="flex flex-col gap-4 sm:flex-row">
+                {/* Cliente — selecionar OU criar aqui dentro (+ novo). */}
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <select value={clienteId} onChange={(e) => setClienteId(e.target.value)} className={`${inp} flex-1`} aria-label="Cliente">
+                      <option value="">Cliente (opcional)</option>
+                      {clientes.map((c) => (
+                        <option key={c.id} value={c.id}>{c.nome}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => { setNovoCliente(novoCliente ? null : { nome: '', tipo: 'particular', telefone: '' }); setErroNovoCliente(null); }}
+                      aria-expanded={novoCliente !== null}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border px-2.5 text-small font-medium text-primary transition-colors hover:border-primary/40 hover:bg-primary/10"
+                    >
+                      <Plus size={15} weight="bold" aria-hidden />
+                      {novoCliente ? 'Fechar' : 'novo'}
+                    </button>
+                  </div>
+                  {novoCliente && (
+                    <div className="mt-2 space-y-2 rounded-control border border-primary/30 bg-surface-sunken p-3">
+                      <input
+                        value={novoCliente.nome}
+                        onChange={(e) => setNovoCliente({ ...novoCliente, nome: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); criarClienteInline(); } }}
+                        placeholder="Nome do cliente"
+                        className={inp}
+                        aria-label="Nome do novo cliente"
+                        autoFocus
+                      />
+                      <div className="flex gap-2">
+                        <select value={novoCliente.tipo} onChange={(e) => setNovoCliente({ ...novoCliente, tipo: e.target.value as TipoCliente })} className={`${inp} flex-1`} aria-label="Tipo do cliente">
+                          <option value="particular">Particular</option>
+                          <option value="seguradora">Seguradora</option>
+                          <option value="cooperativa">Cooperativa</option>
+                        </select>
+                        <input value={novoCliente.telefone} onChange={(e) => setNovoCliente({ ...novoCliente, telefone: e.target.value })} placeholder="Telefone" className={`${inp} flex-1`} aria-label="Telefone do cliente" inputMode="tel" />
+                      </div>
+                      {erroNovoCliente && <p role="alert" className="text-caption text-danger">{erroNovoCliente}</p>}
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={criarClienteInline} disabled={salvandoCliente} className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-primary px-3 text-small font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60">
+                          {salvandoCliente ? 'Criando…' : 'Criar cliente'}
+                        </button>
+                        <button type="button" onClick={() => { setNovoCliente(null); setErroNovoCliente(null); }} className="text-small text-fg-muted transition-colors hover:text-fg">Cancelar</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Veículo — selecionar OU criar aqui dentro (+ novo). */}
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <select value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)} className={`${inp} flex-1`} aria-label="Veículo">
+                      <option value="">Veículo (opcional)</option>
+                      {veiculos.map((v) => (
+                        <option key={v.id} value={v.id}>{v.placa}{v.modelo ? ` · ${v.modelo}` : ''}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => { setNovoVeiculo(novoVeiculo ? null : { placa: '', marca: '', modelo: '', cor: '' }); setErroNovoVeiculo(null); }}
+                      aria-expanded={novoVeiculo !== null}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border px-2.5 text-small font-medium text-primary transition-colors hover:border-primary/40 hover:bg-primary/10"
+                    >
+                      <Plus size={15} weight="bold" aria-hidden />
+                      {novoVeiculo ? 'Fechar' : 'novo'}
+                    </button>
+                  </div>
+                  {novoVeiculo && (
+                    <div className="mt-2 space-y-2 rounded-control border border-primary/30 bg-surface-sunken p-3">
+                      <input
+                        value={novoVeiculo.placa}
+                        onChange={(e) => setNovoVeiculo({ ...novoVeiculo, placa: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); criarVeiculoInline(); } }}
+                        placeholder="Placa (ex.: ABC1D23)"
+                        className={inp}
+                        aria-label="Placa do novo veículo"
+                        autoFocus
+                      />
+                      <div className="flex gap-2">
+                        <input value={novoVeiculo.marca} onChange={(e) => setNovoVeiculo({ ...novoVeiculo, marca: e.target.value })} placeholder="Marca" className={`${inp} flex-1`} aria-label="Marca do veículo" />
+                        <input value={novoVeiculo.modelo} onChange={(e) => setNovoVeiculo({ ...novoVeiculo, modelo: e.target.value })} placeholder="Modelo" className={`${inp} flex-1`} aria-label="Modelo do veículo" />
+                      </div>
+                      <input value={novoVeiculo.cor} onChange={(e) => setNovoVeiculo({ ...novoVeiculo, cor: e.target.value })} placeholder="Cor" className={inp} aria-label="Cor do veículo" />
+                      {clienteId ? (
+                        <p className="text-caption text-fg-subtle">Dono: {clientes.find((c) => c.id === clienteId)?.nome ?? 'este cliente'}.</p>
+                      ) : (
+                        <p className="flex items-center gap-1.5 text-caption font-medium text-warning">
+                          <Warning size={14} weight="fill" aria-hidden className="shrink-0" />
+                          Todo carro precisa de dono — escolha ou crie o cliente primeiro.
+                        </p>
+                      )}
+                      {erroNovoVeiculo && <p role="alert" className="text-caption text-danger">{erroNovoVeiculo}</p>}
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={criarVeiculoInline} disabled={salvandoVeiculo} className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-primary px-3 text-small font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60">
+                          {salvandoVeiculo ? 'Criando…' : 'Criar veículo'}
+                        </button>
+                        <button type="button" onClick={() => { setNovoVeiculo(null); setErroNovoVeiculo(null); }} className="text-small text-fg-muted transition-colors hover:text-fg">Cancelar</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </section>
 

@@ -121,6 +121,9 @@ export type VeiculoInput = {
 export async function criarVeiculo(input: VeiculoInput): Promise<FetchState<Veiculo>> {
   const placa = normalizarPlaca(input.placa);
   if (placa.length < 7) return { status: 'error', message: 'Placa inválida (confira os 7 caracteres).' };
+  // REGRA DO FUNDADOR: todo carro nasce amarrado a um cliente — sem dono não há
+  // como saber de quem é o carro no pátio. Validação no ponto único de criação.
+  if (!input.cliente_id) return { status: 'error', message: 'Escolha o cliente dono do carro (todo veículo precisa de dono).' };
   // MODO DEMO: nada é persistido; mensagem honesta (sem tocar no Supabase).
   if (DEMO) return { status: 'error', message: 'Modo demonstração: dados fictícios não são salvos.' };
   try {
