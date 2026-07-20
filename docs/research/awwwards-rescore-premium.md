@@ -1,5 +1,29 @@
 # Re-Score Awwwards — Elevacao Premium do Painel GDelta
 
+## ATUALIZACAO (2026-07-19, noite) — INSTRUMENTO-HEROI: **8.9 / 10**
+
+> Trajetoria honesta: **8.0 → 8.5 → 8.9 (SOTD-competitive; ainda nao e o 9.5).**
+
+O `MedidorLucro` (src/components/ui/medidor-lucro.tsx) respondeu a recomendacao
+#1 deste relatorio: o manometro de lucro em escala grande dominando o Painel de
+Lucro do Orcamento — arco lendo a margem com `ease-spring`, lucro em
+`text-metric-lg`, piso da oficina como redline, pulso 1x ao cruzar faixa, glow
+ao acender, verdict humano (DS §8). Novo scorecard do juri: Design 9.0 ·
+Usability 8.7 · Creativity 8.6 · Content 9.3 → **8.9**. Hard rejects: nenhum.
+Auditorias objetivas: 993 KB de src, 145 cores in-gamut, 20/20 APCA, zero cor
+crua nos arquivos-heroi. Pos-julgamento, os 5 nits do code-review foram
+aplicados (teto adaptativo do arco p/ piso configuravel, clamps da etiqueta,
+tipo via token, glow animando junto do fill).
+
+**O que ainda segura o 9.5 (novo top-2 do juri):**
+1. Coerencia tick↔cor (o tick marca o piso ~15%, mas a luz so vira verde ≥20%)
+   e PROPAGAR a assinatura de motion (spring/pulso/boot) para KPIs/DRE/Financeiro.
+2. Elevar o resto do app (hierarquia focal + display-type em escala) e fechar a
+   divida de foco 3px nos inputs / alvos de toque 44px.
+
+---
+
+
 > Juiz: Awwwards jury (brutalmente honesto) · Data: 2026-07-19 · Baseline anterior: **8.0 (Honorable Mention)**
 > Criterios reais: **Design 40 · Usability 30 · Creativity 20 · Content 10** · Evidencia arquivo:linha
 > Escopo: 5 telas alteradas + design-system.md canonico + app-sidebar.tsx + componentes compartilhados (medidor.tsx, status-chip.tsx, status.ts, use-animated-number.ts, globals.css).

@@ -26,6 +26,7 @@ import { PainelSkeleton } from '@/components/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusChip } from '@/components/ui/status-chip';
+import { MedidorLucro } from '@/components/ui/medidor-lucro';
 import { statusOrcamento, statusOs, statusMargem, type ChipTone } from '@/lib/status';
 import { useAnimatedNumber } from '@/hooks/use-animated-number';
 import { obterMargemMinimaPct, salvarMargemMinimaPct } from '@/lib/supabase/oficina-config';
@@ -45,12 +46,12 @@ const linhaVazia = (): Linha => ({ tipo: 'peca', descricao: '', quantidade: 1, c
  * lista. O rótulo e o tom continuam vindo de `statusMargem`; aqui é só a pele
  * proeminente da hero, derivada do mesmo tom (sem reimplementar as faixas).
  */
-const MARGEM_HERO: Record<ChipTone, { Icon: typeof CheckCircle; text: string; chip: string; bar: string }> = {
-  danger: { Icon: XCircle, text: 'text-danger', chip: 'bg-danger-bg text-on-danger', bar: 'bg-danger-bg' },
-  warning: { Icon: Warning, text: 'text-warning', chip: 'bg-warning-bg text-on-warning', bar: 'bg-warning-bg' },
-  success: { Icon: CheckCircle, text: 'text-success', chip: 'bg-success-bg text-on-success', bar: 'bg-success-bg' },
-  primary: { Icon: CheckCircle, text: 'text-success', chip: 'bg-success-bg text-on-success', bar: 'bg-success-bg' },
-  neutral: { Icon: CheckCircle, text: 'text-success', chip: 'bg-success-bg text-on-success', bar: 'bg-success-bg' },
+const MARGEM_HERO: Record<ChipTone, { Icon: typeof CheckCircle; text: string; chip: string; traco: string }> = {
+  danger: { Icon: XCircle, text: 'text-danger', chip: 'bg-danger-bg text-on-danger', traco: 'var(--danger)' },
+  warning: { Icon: Warning, text: 'text-warning', chip: 'bg-warning-bg text-on-warning', traco: 'var(--warning)' },
+  success: { Icon: CheckCircle, text: 'text-success', chip: 'bg-success-bg text-on-success', traco: 'var(--success)' },
+  primary: { Icon: CheckCircle, text: 'text-success', chip: 'bg-success-bg text-on-success', traco: 'var(--success)' },
+  neutral: { Icon: CheckCircle, text: 'text-success', chip: 'bg-success-bg text-on-success', traco: 'var(--success)' },
 };
 
 export default function OrcamentosPage() {
@@ -92,9 +93,16 @@ export default function OrcamentosPage() {
   // Semáforo de PISO de margem: avaliação PURA por cima da margem já calculada
   // (não recalcula nada). Acende o alerta de perigo quando cai abaixo do piso.
   const piso = avaliarPisoMargem(totais.margemPct, margemMinimaRascunho / 100);
-  const barW = Math.max(0, Math.min(100, totais.margemPct));
   const lucroAnim = useAnimatedNumber(totais.lucro);
   const margemAnim = useAnimatedNumber(totais.margemPct);
+  // Leitura humana do instrumento (DS §8): a mesma verdade do arco, em palavras
+  // de dono. Prejuízo fala do rombo; atenção, do lucro magro; lucrativo, do ganho.
+  const fraseLucro =
+    margemSem.tone === 'danger'
+      ? `Prejuízo de ${fmt(Math.abs(totais.lucro))} — revise peças ou mão de obra.`
+      : margemSem.tone === 'warning'
+        ? `Margem ${totais.margemPct.toFixed(1)}% — lucro magro; dá pra apertar o preço.`
+        : `Margem ${totais.margemPct.toFixed(1)}% — este orçamento rende ${fmt(totais.lucro)} de lucro.`;
   // Pulso 1x do chip do semáforo ao TROCAR de faixa, sem remontar o nó (preserva
   // transições internas). Em vez de re-disparar via `key`, reiniciamos a animação
   // CSS `.gd-pulse` pela Web Animations API quando `sem.label` muda.
@@ -368,17 +376,36 @@ export default function OrcamentosPage() {
           <aside className="lg:col-span-5">
             <div className="rounded-panel border border-border bg-surface-raised p-6 shadow-lg lg:sticky lg:top-6">
               <p className="text-overline uppercase tracking-[0.12em] text-fg-subtle">Lucro do orçamento</p>
-              <p className={`mt-1 font-numeric text-metric-lg leading-none tabular-nums ${sem.text}`}>{fmt(lucroAnim)}</p>
 
-              <div className="mt-3 flex items-center gap-3">
-                <span
-                  ref={semChipRef}
-                  className={`gd-pulse inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-caption font-semibold ${sem.chip}`}
+              {/* INSTRUMENTO-HERÓI: o manômetro de lucro ao vivo — a assinatura
+                  GDelta em escala dominante. O arco lê a MARGEM, o piso da oficina
+                  é o "redline", e o semáforo é a luz focal. O lucro (R$) vem logo
+                  abaixo, em escala herói. */}
+              <div className="mt-2">
+                <MedidorLucro
+                  margemPct={totais.margemPct}
+                  traco={sem.traco}
+                  metaPct={piso.pisoPct}
+                  metaLabel="piso"
+                  aceso={margemSem.tone === 'success'}
+                  ariaLabel={`Margem ${totais.margemPct.toFixed(1)}%, ${sem.label}. Piso da oficina ${piso.pisoPct}%.`}
                 >
-                  <sem.Icon size={15} weight="fill" aria-hidden /> {sem.label}
-                </span>
-                <span className={`font-numeric text-h3 tabular-nums ${sem.text}`}>{margemAnim.toFixed(1)}%</span>
+                  <span className={`font-numeric text-metric leading-none tabular-nums ${sem.text}`}>
+                    {margemAnim.toFixed(1)}%
+                  </span>
+                  <span
+                    ref={semChipRef}
+                    className={`gd-pulse mt-1.5 inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-caption font-semibold ${sem.chip}`}
+                  >
+                    <sem.Icon size={14} weight="fill" aria-hidden /> {sem.label}
+                  </span>
+                </MedidorLucro>
               </div>
+
+              <p className={`mt-1 text-center font-numeric text-metric-lg leading-none tabular-nums ${sem.text}`}>
+                {fmt(lucroAnim)}
+              </p>
+              <p className="mt-2 text-center text-caption leading-relaxed text-fg-subtle">{fraseLucro}</p>
 
               {/* Semáforo de PISO de margem — "pare de vender no prejuízo".
                   Abaixo do piso: realce de perigo (tokens danger) + ícone + texto.
@@ -434,21 +461,6 @@ export default function OrcamentosPage() {
                     {avisoPiso.texto}
                   </p>
                 )}
-              </div>
-
-              <div className="mt-5">
-                <div className="relative h-2.5 overflow-hidden rounded-pill bg-surface-sunken">
-                  <div
-                    className={`h-full w-full origin-left rounded-pill ${sem.bar} transition-transform duration-300 ease-default`}
-                    style={{ transform: `scaleX(${barW / 100})` }}
-                  />
-                  <div
-                    className="absolute inset-y-0 w-0.5 bg-border-strong"
-                    style={{ left: `${Math.max(0, Math.min(100, piso.pisoPct))}%` }}
-                    aria-hidden
-                  />
-                </div>
-                <p className="mt-1.5 text-caption text-fg-subtle">piso mínimo da oficina: {piso.pisoPct}%</p>
               </div>
 
               <dl className="mt-6 space-y-2.5 border-t border-border pt-4 text-small">
