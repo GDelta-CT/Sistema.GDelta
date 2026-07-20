@@ -449,7 +449,7 @@ function osBase(
     valor_orcamento: o.valor,
     status: o.status,
     os_ref: null,
-    totem_sync_status: 'sincronizado',
+    totem_sync_status: 'confirmada',
     data_aprovacao: tsRel(o.diasAprov),
     prazo_entrega: o.prazo === null ? null : dataRel(o.prazo),
     data_entrega_real: o.entrega === null ? null : tsRel(o.entrega),

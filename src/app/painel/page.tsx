@@ -19,6 +19,7 @@ import {
   Wallet,
   Package,
   PaintBucket,
+  Gauge,
   SignOut,
   ArrowRight,
   Buildings,
@@ -180,6 +181,12 @@ export default function PainelPage() {
     {
       dominio: 'Operação',
       itens: [
+        {
+          href: '/painel/patio',
+          titulo: 'Pátio',
+          desc: 'A jornada da OS: da fila até a entrega, com dias na oficina.',
+          Icone: Gauge,
+        },
         {
           href: '/painel/os',
           titulo: 'Ordens de serviço',

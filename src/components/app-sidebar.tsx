@@ -8,6 +8,7 @@ import {
   Funnel,
   Users,
   Car,
+  Gauge,
   ClipboardText,
   Package,
   PaintBucket,
@@ -54,6 +55,7 @@ const GRUPOS: GrupoNav[] = [
   {
     rotulo: 'Produção',
     itens: [
+      { href: '/painel/patio', rotulo: 'Pátio', Icone: Gauge },
       { href: '/painel/os', rotulo: 'Ordens de serviço', Icone: ClipboardText },
       { href: '/painel/estoque', rotulo: 'Estoque', Icone: Package },
       { href: '/painel/tintas', rotulo: 'Tintas', Icone: PaintBucket },
