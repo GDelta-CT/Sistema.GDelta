@@ -16,7 +16,7 @@ import type { Metadata } from 'next';
 import { PropostaPublicaView } from './proposta-publica';
 
 export const metadata: Metadata = {
-  title: 'Orçamento · GDelta',
+  title: 'Orçamento · Eita Gestão',
   description: 'Confira os itens do seu orçamento e aprove pelo link.',
   // Proposta privada por token: não indexar em buscadores.
   robots: { index: false, follow: false },

@@ -27,12 +27,12 @@ import { BrandMark } from '@/components/brand';
 import { sair as sairSessao } from '@/lib/demo/session';
 
 /**
- * App Shell GDelta — a barra lateral fixa do painel (desktop, ≥lg).
+ * App Shell Eita Gestão — a barra lateral fixa do painel (desktop, ≥lg).
  *
  * Estrutura inspirada no padrão sidebar-com-grupos que o fundador aprovou
  * (navegação agrupada + ícones + estado ativo + usuário no rodapé), vestida com
- * a IDENTIDADE GDelta do design system: azul-aço 256 via tokens, Space Grotesk
- * na marca, overlines como etiquetas de grupo, trilho aceso no item ativo (a
+ * a IDENTIDADE Eita do design system: verde-floresta via tokens, Figtree na
+ * marca, overlines como etiquetas de grupo, trilho aceso no item ativo (a
  * "luz do painel de instrumentos"). Nada de cor crua — só tokens.
  *
  * Mobile (<lg): oculta — o hub continua sendo a navegação (cards) e cada tela
@@ -124,8 +124,8 @@ export function AppSidebar() {
       >
         <BrandMark className="h-8" alt="" />
         <span className="min-w-0">
-          <span className="block font-display text-body-lg font-bold leading-none text-fg">GDelta</span>
-          <span className="block text-overline uppercase tracking-[0.12em] text-fg-subtle">Sistema</span>
+          <span className="block font-display text-body-lg font-bold leading-none text-fg">Eita</span>
+          <span className="block text-overline uppercase tracking-[0.12em] text-fg-subtle">Gestão</span>
         </span>
       </Link>
 

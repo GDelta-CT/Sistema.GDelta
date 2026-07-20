@@ -58,7 +58,7 @@ export default function NotasFiscaisPage() {
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Fiscal"
+        overline="Eita Gestão · Fiscal"
         titulo="Notas fiscais"
         descricao="NFS-e e NF-e emitidas a partir das OS, com número, valor e status de autorização."
         acao={<VoltarPainel />}

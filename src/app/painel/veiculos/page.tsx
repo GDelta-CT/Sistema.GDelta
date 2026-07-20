@@ -200,7 +200,7 @@ export default function VeiculosPage() {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Frota"
+        overline="Eita Gestão · Frota"
         titulo="Veículos"
         descricao="Cadastre e consulte a frota — o assistente FIPE agiliza marca, modelo, ano e valor."
         acao={<VoltarPainel />}

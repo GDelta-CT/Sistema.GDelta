@@ -35,7 +35,7 @@ export function BandaFiscal() {
               <span className="text-primary-300">sem dor de cabeça.</span>
             </h2>
             <p className="mt-4 max-w-xl text-body-lg text-primary-100/90">
-              A NFS-e nacional passa a valer para todo o país. O G Delta já emite
+              A NFS-e nacional passa a valer para todo o país. O Eita Gestão já emite
               a nota a partir do orçamento aprovado — você cumpre a obrigação sem
               parar a oficina nem virar especialista em fisco.
             </p>

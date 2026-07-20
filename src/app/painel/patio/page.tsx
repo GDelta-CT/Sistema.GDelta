@@ -148,7 +148,7 @@ export default function PatioPage() {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Pátio"
+        overline="Eita Gestão · Pátio"
         titulo="Pátio"
         descricao="A jornada da OS do início ao fim — dias na oficina x R$."
         acao={<VoltarPainel />}

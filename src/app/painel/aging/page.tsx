@@ -276,7 +276,7 @@ export default function AgingPage() {
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Aging"
+        overline="Eita Gestão · Aging"
         titulo="Idade de recebíveis e pagáveis"
         descricao="Quanto você tem a receber e a pagar, por faixa de idade — do que está a vencer ao vencido há mais de 60 dias, com a provisão de risco à vista."
         acao={<VoltarPainel />}

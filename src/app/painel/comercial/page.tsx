@@ -320,7 +320,7 @@ export default function ComercialPage() {
 
   const cabecalho = (
     <PageHeader
-      overline="GDelta · Comercial"
+      overline="Eita Gestão · Comercial"
       titulo="Funil comercial"
       descricao="O funil dos seus orçamentos — conversão, ticket médio e o recorte por canal, direto do que você já orça."
       acao={<VoltarPainel />}

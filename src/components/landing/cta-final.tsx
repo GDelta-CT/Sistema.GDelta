@@ -35,7 +35,7 @@ export function CtaFinal() {
               <span className="text-primary">tarde demais.</span>
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-balance text-body-lg text-fg-muted">
-              O G Delta não te conta o que aconteceu. Ele te mostra se valeu a
+              O Eita Gestão não te conta o que aconteceu. Ele te mostra se valeu a
               pena — enquanto ainda dá pra mudar.
             </p>
 
@@ -44,7 +44,7 @@ export function CtaFinal() {
                 href="/login"
                 className="group inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-primary px-8 py-3.5 text-body font-semibold text-on-primary shadow-md transition-[background-color,transform] duration-150 ease-default hover:bg-primary-hover active:scale-[0.98] sm:w-auto"
               >
-                Entrar no G Delta
+                Entrar no Eita Gestão
                 <ArrowRight
                   aria-hidden="true"
                   weight="bold"
@@ -64,10 +64,10 @@ export function CtaFinal() {
 
       <footer className="border-t border-border px-[clamp(1rem,4vw,2rem)] py-10">
         <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-6 sm:flex-row">
-          <Link href="/" className="flex items-center gap-2.5" aria-label="GDelta — início">
+          <Link href="/" className="flex items-center gap-2.5" aria-label="Eita Gestão — início">
             <BrandMark className="h-7" alt="" />
             <span className="font-display text-body font-bold tracking-[-0.01em] text-fg">
-              G<span className="text-primary">Delta</span>
+              <span className="text-primary">Eita</span> Gestão
             </span>
           </Link>
 

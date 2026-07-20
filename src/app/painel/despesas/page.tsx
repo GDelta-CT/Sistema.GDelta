@@ -232,7 +232,7 @@ export default function DespesasPage() {
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Despesas"
+        overline="Eita Gestão · Despesas"
         titulo="Despesas fixas e variáveis"
         descricao="Os gastos operacionais da oficina por competência — fixas (aluguel, software) e variáveis (caixa), agrupadas por categoria. É o que alimenta a linha de Despesas Operacionais da DRE."
         acao={<VoltarPainel />}

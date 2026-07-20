@@ -225,7 +225,7 @@ export default function FornecedoresPage() {
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Fornecedores"
+        overline="Eita Gestão · Fornecedores"
         titulo="Fornecedores & contas a pagar"
         descricao="Quem você paga e o que vence — títulos a pagar por fornecedor, com o total em aberto e o que já passou do prazo."
         acao={<VoltarPainel />}

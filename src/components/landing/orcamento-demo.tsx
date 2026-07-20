@@ -322,7 +322,7 @@ export function OrcamentoDemo() {
           </dl>
 
           <p className="mt-6 text-caption text-fg-subtle">
-            É exatamente assim no G Delta — só que salvando o orçamento do seu cliente.
+            É exatamente assim no Eita Gestão — só que salvando o orçamento do seu cliente.
           </p>
         </aside>
       </div>

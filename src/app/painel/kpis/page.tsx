@@ -210,7 +210,7 @@ export default function KpisPage() {
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · KPIs"
+        overline="Eita Gestão · KPIs"
         titulo="KPIs estratégicos"
         descricao="Os 9 indicadores da gestão, cada um com meta e semáforo — derivados das suas OS, orçamentos e clientes."
         acao={<VoltarPainel />}

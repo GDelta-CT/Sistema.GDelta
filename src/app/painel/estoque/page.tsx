@@ -155,7 +155,7 @@ export default function EstoquePage() {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Estoque"
+        overline="Eita Gestão · Estoque"
         titulo="Estoque"
         descricao="Controle peças, matéria-prima e materiais — saldo e custo médio recalculados a cada movimento."
         acao={

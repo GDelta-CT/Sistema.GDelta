@@ -227,10 +227,10 @@ export default function PainelPage() {
           mantendo o mesmo tratamento de overline (text-overline, 0.12em). */}
       <header className="mb-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-5">
         <div className="flex items-center gap-3.5">
-          {/* Símbolo da marca; o texto "GDelta" ao lado já nomeia → decorativo. */}
+          {/* Símbolo da marca; o texto "Eita Gestão" ao lado já nomeia → decorativo. */}
           <BrandMark className="h-11" alt="" />
           <div className="min-w-0">
-            <p className="text-overline uppercase tracking-[0.12em] text-fg-subtle">GDelta · Painel</p>
+            <p className="text-overline uppercase tracking-[0.12em] text-fg-subtle">Eita Gestão · Painel</p>
             <h1 className="font-display text-h1 leading-none text-fg">Bem-vindo de volta</h1>
             {email && (
               <p className="mt-1.5 truncate text-small text-fg-muted">

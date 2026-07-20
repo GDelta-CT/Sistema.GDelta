@@ -323,7 +323,7 @@ export default function FluxoPage() {
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Fluxo de caixa"
+        overline="Eita Gestão · Fluxo de caixa"
         titulo="Fluxo de caixa"
         descricao={`Projeção semanal das próximas ${semanasJanela} semanas (≈${diasJanela} dias) — entradas a receber menos saídas a pagar, com o saldo acumulado que antecipa o caixa negativo antes dele acontecer.`}
         acao={<VoltarPainel />}

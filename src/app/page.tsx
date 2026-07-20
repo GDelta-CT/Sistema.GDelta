@@ -54,7 +54,7 @@ export default function Home() {
               </h1>
 
               <p className="mt-5 max-w-xl text-balance text-body-lg text-fg-muted">
-                O G Delta calcula lucro e margem ao vivo enquanto você monta o
+                O Eita Gestão calcula lucro e margem ao vivo enquanto você monta o
                 orçamento, e o tempo de cada etapa se mede sozinho no chão de
                 fábrica — cronômetro e ponto automáticos. Você decide com
                 números, enquanto ainda dá pra mudar.

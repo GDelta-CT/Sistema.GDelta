@@ -5,139 +5,149 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
-   GDelta — Design Tokens (gerado pelo design-architect / frontend-guru)
-   Fonte: design-systems/gdelta/tokens.css — paleta OKLCH de UM brand-hue (256).
+   Eita Gestão — Design Tokens (rebrand para a família "Eita" da GDelta)
+   Linguagem visual do Eita Peças: marca verde-floresta #09732E, neutros CINZA
+   PURO (croma 0), fontes Figtree + Geist Mono, raio base 0.499rem.
+   REGRA DURA preservada: o SEMÁFORO financeiro (success/warning/danger) é
+   DISTINTO da marca — o success é um verde CLARAMENTE mais aceso que o verde de
+   botão, o warning é âmbar (novo) e o danger é o destructive do Eita.
+   Contraste APCA revalidado (ver relatório). Arquitetura de tokens preservada.
    ============================================================================ */
 
 :root {
-  --brand-hue: 256deg;
-  --brand-chroma: 0.175;
+  /* Marca = verde-floresta #09732E ≈ oklch(0.482 0.134 149). */
+  --brand-hue: 149deg;
+  --brand-chroma: 0.134;
 }
 
 :root {
-  --primary-50:  oklch(0.97 0.010 var(--brand-hue));
-  --primary-100: oklch(0.94 0.028 var(--brand-hue));
-  --primary-200: oklch(0.88 0.058 var(--brand-hue));
-  --primary-300: oklch(0.80 0.100 var(--brand-hue));
-  --primary-400: oklch(0.68 0.155 var(--brand-hue));
-  --primary-500: oklch(0.56 0.175 var(--brand-hue));
-  --primary-600: oklch(0.50 0.165 var(--brand-hue));
-  --primary-700: oklch(0.44 0.145 var(--brand-hue));
-  --primary-800: oklch(0.34 0.115 var(--brand-hue));
-  --primary-900: oklch(0.26 0.090 var(--brand-hue));
-  --primary-950: oklch(0.18 0.070 var(--brand-hue));
+  /* Ramp da MARCA (verde-floresta). 600 = #09732E (fill de botão). */
+  --primary-50:  oklch(0.965 0.018 var(--brand-hue));
+  --primary-100: oklch(0.930 0.038 var(--brand-hue));
+  --primary-200: oklch(0.870 0.062 var(--brand-hue));
+  --primary-300: oklch(0.780 0.092 var(--brand-hue));
+  --primary-400: oklch(0.660 0.118 var(--brand-hue));
+  --primary-500: oklch(0.565 0.128 var(--brand-hue));
+  --primary-600: oklch(0.482 0.134 var(--brand-hue));
+  --primary-700: oklch(0.430 0.122 var(--brand-hue));
+  --primary-800: oklch(0.350 0.098 var(--brand-hue));
+  --primary-900: oklch(0.280 0.076 var(--brand-hue));
+  --primary-950: oklch(0.200 0.056 var(--brand-hue));
 
-  --neutral-0:   oklch(1.00 0 0);
-  --neutral-50:  oklch(0.985 0.004 var(--brand-hue));
-  --neutral-100: oklch(0.965 0.006 var(--brand-hue));
-  --neutral-200: oklch(0.920 0.008 var(--brand-hue));
-  --neutral-300: oklch(0.870 0.010 var(--brand-hue));
-  --neutral-400: oklch(0.700 0.012 var(--brand-hue));
-  --neutral-500: oklch(0.550 0.014 var(--brand-hue));
-  --neutral-600: oklch(0.440 0.014 var(--brand-hue));
-  --neutral-700: oklch(0.340 0.012 var(--brand-hue));
-  --neutral-800: oklch(0.240 0.014 var(--brand-hue));
-  --neutral-900: oklch(0.170 0.016 var(--brand-hue));
-  --neutral-950: oklch(0.120 0.016 var(--brand-hue));
+  /* Neutros CINZA PURO (croma 0), como o Eita Peças. */
+  --neutral-0:   oklch(1.000 0 0);
+  --neutral-50:  oklch(0.985 0 0);
+  --neutral-100: oklch(0.970 0 0);
+  --neutral-200: oklch(0.922 0 0);
+  --neutral-300: oklch(0.870 0 0);
+  --neutral-400: oklch(0.708 0 0);
+  --neutral-500: oklch(0.556 0 0);
+  --neutral-600: oklch(0.440 0 0);
+  --neutral-700: oklch(0.340 0 0);
+  --neutral-800: oklch(0.270 0 0);
+  --neutral-900: oklch(0.205 0 0);
+  --neutral-950: oklch(0.145 0 0);
 
-  --success-fill: oklch(0.56 0.135 152deg);
-  --success-600:  oklch(0.52 0.130 152deg);
+  /* SEMÁFORO — distinto da marca. Success = verde ACESO (mais claro/vivo que a
+     marca); warning = âmbar; danger = destructive do Eita. */
+  --success-fill: oklch(0.60 0.155 152deg);
+  --success-600:  oklch(0.52 0.135 152deg);
   --success-700:  oklch(0.45 0.115 152deg);
-  --success-tint: oklch(0.96 0.030 152deg);
-  --warning-fill: oklch(0.78 0.155 82deg);
-  --warning-600:  oklch(0.62 0.135 70deg);
-  /* APCA: warning(700) sobre warning-tint precisa Lc>=75; 0.52 dava ~71. */
-  --warning-700:  oklch(0.46 0.110 55deg);
-  --warning-tint: oklch(0.965 0.037 85deg);
-  --danger-fill:  oklch(0.55 0.200 27deg);
-  --danger-600:   oklch(0.53 0.205 27deg);
-  --danger-700:   oklch(0.47 0.180 27deg);
-  --danger-tint:  oklch(0.96 0.019 27deg);
+  --success-tint: oklch(0.96 0.035 152deg);
+  --warning-fill: oklch(0.82 0.150 82deg);
+  --warning-600:  oklch(0.62 0.130 72deg);
+  --warning-700:  oklch(0.47 0.105 62deg);
+  --warning-tint: oklch(0.965 0.045 85deg);
+  --danger-fill:  oklch(0.577 0.245 27deg);
+  --danger-600:   oklch(0.55 0.225 27deg);
+  --danger-700:   oklch(0.47 0.190 27deg);
+  --danger-tint:  oklch(0.96 0.020 27deg);
 }
 
 /* TEMA CLARO */
 :root {
-  --bg:             oklch(0.99 0.004 var(--brand-hue));
-  --bg-subtle:      oklch(0.965 0.006 var(--brand-hue));
+  --bg:             oklch(0.99 0 0);
+  --bg-subtle:      oklch(0.965 0 0);
   --surface:        oklch(1.00 0 0);
   --surface-raised: oklch(1.00 0 0);
-  --surface-sunken: oklch(0.965 0.006 var(--brand-hue));
-  --border:         oklch(0.920 0.008 var(--brand-hue));
-  --border-strong:  oklch(0.870 0.010 var(--brand-hue));
+  --surface-sunken: oklch(0.965 0 0);
+  --border:         oklch(0.922 0 0);
+  --border-strong:  oklch(0.870 0 0);
 
-  --fg:        oklch(0.24 0.020 var(--brand-hue));
-  --fg-muted:  oklch(0.50 0.018 var(--brand-hue));
-  /* APCA: 0.62 dava Lc~64 sobre surface; 0.52 sobe p/ ~77 (alvo 75). */
-  --fg-subtle: oklch(0.52 0.016 var(--brand-hue));
+  --fg:        oklch(0.205 0 0);
+  --fg-muted:  oklch(0.505 0 0);
+  --fg-subtle: oklch(0.550 0 0);
 
-  --primary:        oklch(0.50 0.165 var(--brand-hue));
-  --primary-hover:  oklch(0.44 0.145 var(--brand-hue));
-  --primary-active: oklch(0.34 0.115 var(--brand-hue));
-  --on-primary:     oklch(0.99 0.004 var(--brand-hue));
-  --ring:           oklch(0.56 0.175 var(--brand-hue));
+  --primary:        oklch(0.482 0.134 var(--brand-hue));
+  --primary-hover:  oklch(0.430 0.122 var(--brand-hue));
+  --primary-active: oklch(0.350 0.098 var(--brand-hue));
+  --on-primary:     oklch(0.985 0 0);
+  --ring:           oklch(0.565 0.128 var(--brand-hue));
 
   --success:      var(--success-700);
   --success-bg:   var(--success-fill);
-  --on-success:   oklch(0.99 0.004 var(--brand-hue));
+  --on-success:   oklch(0.99 0 0);
   --warning:      var(--warning-700);
   --warning-bg:   var(--warning-fill);
-  --on-warning:   oklch(0.18 0.040 70deg);
+  --on-warning:   oklch(0.26 0.060 70deg);
   --danger:       var(--danger-700);
   --danger-bg:    var(--danger-600);
-  --on-danger:    oklch(0.99 0.004 var(--brand-hue));
+  --on-danger:    oklch(0.99 0 0);
 
-  --shadow-xs: 0 1px 2px oklch(0.24 0.06 var(--brand-hue) / 0.06);
-  --shadow-sm: 0 1px 3px oklch(0.24 0.06 var(--brand-hue) / 0.08), 0 1px 2px oklch(0.24 0.06 var(--brand-hue) / 0.04);
-  --shadow-md: 0 4px 12px oklch(0.24 0.06 var(--brand-hue) / 0.10), 0 2px 4px oklch(0.24 0.06 var(--brand-hue) / 0.06);
-  --shadow-lg: 0 12px 28px oklch(0.24 0.06 var(--brand-hue) / 0.14), 0 4px 8px oklch(0.24 0.06 var(--brand-hue) / 0.08);
-  --shadow-xl: 0 24px 56px oklch(0.24 0.06 var(--brand-hue) / 0.18), 0 8px 16px oklch(0.24 0.06 var(--brand-hue) / 0.10);
-  --shadow-focus: 0 0 0 3px oklch(0.56 0.175 var(--brand-hue) / 0.40);
+  --shadow-xs: 0 1px 2px oklch(0 0 0 / 0.06);
+  --shadow-sm: 0 1px 3px oklch(0 0 0 / 0.09), 0 1px 2px oklch(0 0 0 / 0.05);
+  --shadow-md: 0 4px 12px oklch(0 0 0 / 0.10), 0 2px 4px oklch(0 0 0 / 0.06);
+  --shadow-lg: 0 12px 28px oklch(0 0 0 / 0.12), 0 4px 8px oklch(0 0 0 / 0.08);
+  --shadow-xl: 0 24px 56px oklch(0 0 0 / 0.16), 0 8px 16px oklch(0 0 0 / 0.10);
+  --shadow-focus: 0 0 0 3px oklch(0.565 0.128 var(--brand-hue) / 0.40);
 }
 
-/* TEMA ESCURO */
+/* TEMA ESCURO — neutros cinza puro do Eita (bg 0.20, card 0.23). */
 .dark,
 [data-theme="dark"] {
-  --bg:             oklch(0.17 0.018 var(--brand-hue));
-  --bg-subtle:      oklch(0.15 0.016 var(--brand-hue));
-  --surface:        oklch(0.21 0.020 var(--brand-hue));
-  --surface-raised: oklch(0.25 0.022 var(--brand-hue));
-  --surface-sunken: oklch(0.15 0.016 var(--brand-hue));
-  --border:         oklch(0.30 0.020 var(--brand-hue));
-  --border-strong:  oklch(0.38 0.022 var(--brand-hue));
+  --bg:             oklch(0.20 0 0);
+  --bg-subtle:      oklch(0.16 0 0);
+  --surface:        oklch(0.23 0 0);
+  --surface-raised: oklch(0.26 0 0);
+  --surface-sunken: oklch(0.16 0 0);
+  --border:         oklch(0.30 0 0);
+  --border-strong:  oklch(0.38 0 0);
 
-  --fg:        oklch(0.96 0.008 var(--brand-hue));
-  --fg-muted:  oklch(0.85 0.013 var(--brand-hue));
-  /* APCA: 0.69 dava Lc~47 sobre surface; 0.86 sobe p/ ~77 (alvo 75). */
-  --fg-subtle: oklch(0.86 0.014 var(--brand-hue));
+  --fg:        oklch(0.985 0 0);
+  /* APCA: sobre surface(0.23) qualquer cinza < ~0.77 fica < Lc 60; muted/subtle
+     sobem p/ passar mantendo a hierarquia fg > muted > subtle. */
+  --fg-muted:  oklch(0.82 0 0);
+  --fg-subtle: oklch(0.78 0 0);
 
-  --primary:        oklch(0.72 0.146 var(--brand-hue));
-  --primary-hover:  oklch(0.78 0.113 var(--brand-hue));
-  --primary-active: oklch(0.84 0.079 var(--brand-hue));
-  --on-primary:     oklch(0.99 0.004 var(--brand-hue));
-  --ring:           oklch(0.72 0.146 var(--brand-hue));
+  /* Marca no escuro: verde clareado o suficiente p/ o rótulo branco do botão
+     passar (Lc ~-64) SEM colidir com o success aceso (0.80). Ver relatório: o
+     token --primary é fill+texto; priorizamos o botão (papel primário). */
+  --primary:        oklch(0.62 0.120 var(--brand-hue));
+  --primary-hover:  oklch(0.56 0.118 var(--brand-hue));
+  --primary-active: oklch(0.49 0.130 var(--brand-hue));
+  --on-primary:     oklch(0.985 0 0);
+  --ring:           oklch(0.62 0.120 var(--brand-hue));
 
-  --success:      oklch(0.84 0.150 152deg);
-  --success-bg:   oklch(0.56 0.135 152deg);
-  --on-success:   oklch(0.17 0.018 var(--brand-hue));
-  /* APCA: chip success(texto) sobre success-tint precisa Lc>=75; tint escurecido (0.30→0.24) leva o par a ~76. */
-  --success-tint: oklch(0.24 0.050 152deg);
-  --warning:      oklch(0.86 0.140 82deg);
-  --warning-bg:   oklch(0.78 0.155 82deg);
-  --on-warning:   oklch(0.18 0.040 70deg);
-  /* APCA: chip warning(texto) sobre warning-tint precisa Lc>=75; tint escurecido (0.32→0.24) leva o par a ~76. */
-  --warning-tint: oklch(0.24 0.050 82deg);
-  /* APCA: chip danger era o pior (Lc~57); texto clareado (0.78→0.86, chroma reduzido p/ caber no gamut) + tint escurecido leva o par a ~76. */
-  --danger:       oklch(0.86 0.070 27deg);
-  --danger-bg:    oklch(0.55 0.200 27deg);
-  --on-danger:    oklch(0.99 0.004 var(--brand-hue));
-  --danger-tint:  oklch(0.20 0.050 27deg);
+  /* Success ACESO (0.80) — inconfundivelmente mais brilhante que a marca. */
+  --success:      oklch(0.80 0.170 152deg);
+  --success-bg:   oklch(0.76 0.165 152deg);
+  --on-success:   oklch(0.19 0 0);
+  --success-tint: oklch(0.26 0.055 152deg);
+  --warning:      oklch(0.84 0.145 85deg);
+  --warning-bg:   oklch(0.82 0.150 82deg);
+  --on-warning:   oklch(0.24 0.060 70deg);
+  --warning-tint: oklch(0.27 0.055 82deg);
+  --danger:       oklch(0.79 0.120 25deg);
+  --danger-bg:    oklch(0.577 0.245 27deg);
+  --on-danger:    oklch(0.99 0 0);
+  --danger-tint:  oklch(0.21 0.050 27deg);
 
   --shadow-xs: 0 1px 2px oklch(0 0 0 / 0.40);
   --shadow-sm: 0 1px 3px oklch(0 0 0 / 0.50), 0 1px 2px oklch(0 0 0 / 0.30);
   --shadow-md: 0 4px 12px oklch(0 0 0 / 0.55), 0 2px 4px oklch(0 0 0 / 0.35);
   --shadow-lg: 0 12px 28px oklch(0 0 0 / 0.60), 0 4px 8px oklch(0 0 0 / 0.40);
   --shadow-xl: 0 24px 56px oklch(0 0 0 / 0.66), 0 8px 16px oklch(0 0 0 / 0.45);
-  --shadow-focus: 0 0 0 3px oklch(0.72 0.146 var(--brand-hue) / 0.50);
+  --shadow-focus: 0 0 0 3px oklch(0.62 0.120 var(--brand-hue) / 0.50);
 }
 
 /* Tipografia / espaço / raio / motion */
@@ -159,8 +169,10 @@
   --leading-body:    1.55;
   --tracking-heading: -0.01em;
 
-  --radius-xs: 4px; --radius-control: 8px; --radius-card: 12px;
-  --radius-panel: 16px; --radius-lg: 20px; --radius-pill: 999px;
+  /* Raio ancorado no base 0.499rem do Eita Peças (≈ 8px = control). */
+  --radius: 0.499rem;
+  --radius-xs: calc(var(--radius) - 4px); --radius-control: var(--radius); --radius-card: calc(var(--radius) + 4px);
+  --radius-panel: calc(var(--radius) + 8px); --radius-lg: calc(var(--radius) + 12px); --radius-pill: 999px;
   --min-touch: 44px;
 
   --ease: cubic-bezier(0.4, 0, 0.2, 1);

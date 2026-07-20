@@ -13,11 +13,11 @@ export function SiteHeader() {
         <Link
           href="/"
           className="flex items-center gap-2.5"
-          aria-label="GDelta — início"
+          aria-label="Eita Gestão — início"
         >
           <BrandMark className="h-8" alt="" />
           <span className="font-display text-body-lg font-bold tracking-[-0.01em] text-fg">
-            G<span className="text-primary">Delta</span>
+            <span className="text-primary">Eita</span> Gestão
           </span>
         </Link>
 

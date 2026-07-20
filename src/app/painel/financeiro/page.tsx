@@ -257,7 +257,7 @@ function CardRoi() {
         O software se paga
       </h2>
       <p className="mb-5 text-small text-fg-muted">
-        Quanto o GDelta devolve por mês — ajuste os números e veja o retorno na hora.
+        Quanto o Eita Gestão devolve por mês — ajuste os números e veja o retorno na hora.
       </p>
 
       <div className="flex flex-col items-center">
@@ -288,7 +288,7 @@ function CardRoi() {
           valor={licenca}
           onChange={setLicenca}
           step="0.01"
-          ajuda="o que você paga pelo GDelta"
+          ajuda="o que você paga pelo Eita Gestão"
         />
         <CampoRoi
           id="roi-hora-homem"
@@ -508,7 +508,7 @@ export default function FinanceiroPage() {
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Financeiro"
+        overline="Eita Gestão · Financeiro"
         titulo="Financeiro"
         descricao="Receita, funil e margem — derivados das suas OS e orçamentos."
         acao={<VoltarPainel />}

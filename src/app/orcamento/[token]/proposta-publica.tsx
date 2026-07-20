@@ -362,7 +362,7 @@ export function PropostaPublicaView({ token }: { token: string }) {
       </div>
 
       <footer className="mt-8 text-center text-caption text-fg-subtle">
-        Orçamento gerado pelo GDelta
+        Orçamento gerado pelo Eita Gestão
       </footer>
     </Shell>
   );

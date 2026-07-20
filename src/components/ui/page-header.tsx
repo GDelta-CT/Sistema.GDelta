@@ -16,7 +16,7 @@
 import type { ReactNode } from 'react';
 
 type PageHeaderProps = {
-  /** Eyebrow curto acima do título (ex.: "GDelta · Cadastro"). */
+  /** Eyebrow curto acima do título (ex.: "Eita Gestão · Cadastro"). */
   overline?: string;
   /** Título da tela (ex.: "Clientes"). */
   titulo: string;

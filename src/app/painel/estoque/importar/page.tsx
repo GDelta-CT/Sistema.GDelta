@@ -219,7 +219,7 @@ export default function ImportarNotaPage() {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Estoque"
+        overline="Eita Gestão · Estoque"
         titulo="Importar nota de compra"
         descricao="Suba o XML da NF-e do fornecedor — os itens entram no estoque com custo médio, sem digitar nada."
         acao={

@@ -406,7 +406,7 @@ export const PROPOSTAS_PUBLICAS_DEMO: Record<string, PropostaPublica> =
       );
 
       const proposta: PropostaPublica = {
-        oficina_nome: 'GDelta Oficina Demo',
+        oficina_nome: 'Oficina Demonstração',
         cliente_nome: cliente?.nome ?? orcamento.cliente?.nome ?? null,
         veiculo_placa: placa,
         veiculo_descricao: veiculo ? `${veiculo.marca} ${veiculo.modelo}` : null,
@@ -729,7 +729,7 @@ const DESPESAS_DEMO: Despesa[] = [
   despesa('des-01', 'Aluguel do galpão', 'Instalações', 'fixa', 8200, -8, true, 'mensal'),
   despesa('des-02', 'Folha administrativa', 'Pessoal', 'fixa', 6400, -5, true, 'mensal'),
   despesa('des-03', 'Energia elétrica', 'Utilidades', 'fixa', 2350, -10, true, 'mensal'),
-  despesa('des-04', 'Software de gestão (GDelta)', 'Tecnologia', 'fixa', 690, -3, true, 'mensal'),
+  despesa('des-04', 'Software de gestão (Eita Gestão)', 'Tecnologia', 'fixa', 690, -3, true, 'mensal'),
   despesa('des-05', 'Internet + telefonia', 'Utilidades', 'fixa', 760, -3, true, 'mensal'),
   despesa('des-06', 'Tintas e vernizes', 'Insumos', 'variavel', 4180, -12, false, null),
   despesa('des-07', 'Lixas e abrasivos', 'Insumos', 'variavel', 1240, -15, false, null),

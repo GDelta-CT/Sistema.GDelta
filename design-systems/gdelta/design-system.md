@@ -1,8 +1,10 @@
-# GDelta — Design System
+# Eita Gestão — Design System
 
-> Marca: **GDelta** · SaaS de gestão para oficinas de **funilaria e pintura** (Brasil) · método: síntese a partir do brief + pipeline `design-system-engine` · confiança global: **High**
+> Produto: **Eita Gestão** (por **GDelta**) · SaaS de gestão para oficinas de **funilaria e pintura** (Brasil) · confiança global: **High**
+> **A GDelta é a dona da família "Eita"** (Eita Peças, Eita Car/Totem e este produto). Este sistema é o **Eita Gestão** e adota a **linguagem visual do Eita Peças** (shadcn/ui limpo): verde-floresta de marca, tipografia Figtree, neutros cinza-puro.
 > Promessa: **"a inteligência que faz a oficina dar lucro."**
 > Herói do produto: tela de **Orçamento** com **lucro e margem AO VIVO** + semáforo.
+> **A ressalva técnica que define este DS:** o Eita Peças **não tem semáforo** (só verde-marca + vermelho). Aqui o **semáforo financeiro** (lucro verde-aceso / âmbar / vermelho) é o **coração do produto** e fica **DISTINTO da marca**. Adotamos a cara do Eita, mas o medidor de lucro tem cor própria.
 > Este documento é auto-suficiente: qualquer agente o lê e reproduz a linguagem visual sem voltar ao brief.
 
 ---
@@ -13,176 +15,181 @@
 - **Emoção primária:** **trust** (confiança) com um traço de **sophistication**. O dono precisa sentir, em 3 segundos, "isto é sério, é preciso, e está do meu lado".
 - **Arquétipo:** **Sage** (a inteligência que orienta a decisão) com a **disciplina de Ruler** (autoridade e controle financeiro). Não é um app fofo; é um instrumento.
 - **WHY:** dar ao dono de oficina o controle financeiro que ele nunca teve — transformar trabalho em **lucro visível**, antes de fechar o negócio.
-- **Metáfora organizadora:** **o painel de instrumentos da oficina.** Um medidor de precisão (manômetro/velocímetro) que converte trabalho em lucro. O **semáforo** é a leitura literal desse medidor. Tudo — cor, motion, tipografia — se justifica por ela: números tabulares como mostradores, azul-aço como o metal da ferramenta, o verde/âmbar/vermelho como a luz do painel.
+- **Metáfora organizadora:** **o painel de instrumentos da oficina.** Um medidor de precisão (manômetro/velocímetro) que converte trabalho em lucro. O **semáforo** é a leitura literal desse medidor. Tudo se justifica por ela:
+  - o **verde-floresta** da marca é a **tinta da cabine de pintura** — a assinatura Eita, coerente com "funilaria e **pintura**";
+  - o **cinza-grafite** dos neutros é o **aço/metal** da ferramenta e da bancada;
+  - o **verde-aceso / âmbar / vermelho** do semáforo é a **luz do painel** que acende quando o número muda.
 - **Voz (pt-BR, dono não-técnico):** direta, concreta, sem jargão. "Este orçamento dá **R$ 1.240 de lucro** (margem 23%)." Verbos no presente, números na frente. Zero "leverage", "otimize seu workflow". Fala de **dinheiro**, **peça**, **mão de obra**, **prazo**.
 
-**Teste de irreplaceabilidade:** remova o nome "GDelta" e ainda se reconhece — o azul-aço tintando até os neutros, os números em mono tabular, o semáforo de lucro como elemento estrutural (não enfeite) e a densidade de "painel" são a assinatura. Não é um SaaS azul genérico nem um dashboard roxo.
+**Teste de irreplaceabilidade:** remova o nome e ainda se reconhece — o **verde-floresta #09732E** de marca sobre neutros **cinza-puro** (croma 0), a tipografia **Figtree**, os números em **Geist Mono** tabular, e o **semáforo de lucro em verde-aceso/âmbar/vermelho** como elemento estrutural (não enfeite) são a assinatura. É o clima Eita — limpo, sólido, "aço" — com um medidor financeiro que o Eita Peças não tem.
 
 ---
 
 ## 2. Cores
 
-Toda a paleta deriva de **um** `--brand-hue: 256deg` em OKLCH — um **azul-aço/cobalto**. Escolha deliberada:
-- **256** lê como **azul confiável e industrial** (metal, automotivo), não o ciano de ~230 nem o azul-SaaS-genérico (#276ef1).
-- Roxo começa em ~290 — **proibido aqui** (cliché de "AI slop").
-- Os **neutros são tintados com 256** (não cinza frio puro): dá a sensação de **grafite/aço** coerente com a oficina.
+**Decisão do fundador (jul/2026 — revoga a anterior).** A regra antiga ("estrutura do Eita sim, cores não; azul-aço 256 exclusivo; neutros tintados de azul") está **REVOGADA**. Agora adotamos a **paleta Eita LITERAL**:
+- **Marca (primary):** **verde-floresta `#09732E`** (`oklch(0.486 0.136 148)`) — o mesmo verde do Eita Peças, em **claro e escuro**.
+- **Neutros:** **cinza-PURO** (croma 0), como o Eita — troca os antigos neutros tintados de azul-aço por cinza neutro.
+- **Ressalva inviolável:** o **semáforo financeiro** é **DISTINTO da marca** (§2.3). O Eita Peças não tem semáforo; o verde-aceso de "lucro" **nunca** pode ser igual ao verde-floresta de botão.
 
-Budget cromático **70/20/8/2**: 70% estrutura azul-aço + neutros; 20% apoio; 8% profundidade; **2% reservado para o semáforo** (o estado é raro e afiado, por isso salta).
+> Fonte canônica dos valores: `design-tokens.json` / `tokens.css`. Referência viva da marca: `referencia-eitapecas.md`. Este é o alvo — não o azul-aço.
 
-### 2.1 Escala primária (azul-aço)
+Budget cromático **70/20/8/2**: 70% estrutura (verde-marca + neutros cinza) + 20% apoio + 8% profundidade + **2% reservado para o semáforo** (o estado é raro e afiado, por isso salta).
 
-| Passo | OKLCH | Hex (ref.) | Uso |
-|---|---|---|---|
-| 50 | `0.97 0.010 256` | `#f1f6fc` | wash de fundo, hover sutil |
-| 100 | `0.94 0.028 256` | `#dfecfe` | tint de seleção |
-| 200 | `0.88 0.058 256` | `#bfdafe` | bordas de destaque suave |
-| 300 | `0.80 0.100 256` | `#93c1fe` | ícones decorativos, charts |
-| 400 | `0.68 0.155 256` | `#5299f6` | acento no escuro, charts |
-| 500 | `0.56 0.175 256` | `#1b72d8` | anel de foco (light), charts |
-| **600** | `0.50 0.165 256` | **`#0a60be`** | **ação primária (light)** |
-| 700 | `0.44 0.145 256` | `#0750a0` | hover/link em corpo (light) |
-| 800 | `0.34 0.115 256` | `#013671` | pressed, headings de marca |
-| 900 | `0.26 0.090 256` | `#00224e` | texto sobre tint claro |
-| 950 | `0.18 0.070 256` | `#00102f` | superfície de marca profunda |
+### 2.1 Marca — verde-floresta (primary)
 
-### 2.2 Neutros (tintados com 256)
+O Eita Peças não define um ramp completo: usa **um** primary sólido + tints do verde. Ancoramos nos valores reais do Eita e derivamos os passos intermediários por lightness (croma segue o hue ~148).
 
-`0 #ffffff` · `50 #fafcfe` · `100 #f3f6f9` · `200 #e1e5ea` · `300 #ced6da` · `400 #97a0a4` · `500 #6b7377` · `600 #4c5458` · `700 #33393c` · `800 #1b2023` · `900 #0a1017` · `950 #02070a`
+| Passo | OKLCH | Hex (ref.) | Origem | Uso |
+|---|---|---|---|---|
+| tint | `0.957 0.021 148` | `#e8f5e9` | **Eita (real)** | wash de fundo, seleção suave, track de scrollbar |
+| hover | `0.539 0.150 149` | `#0a8538` | **Eita (real)** | hover/estado mais claro do botão |
+| **base** | `0.486 0.136 148` | **`#09732E`** | **Eita (real)** | **ação primária, sidebar ativa, foco, links (claro)** |
+| pressed | `~0.42 0.120 148` | `~#065b24` | derivado | active/pressed, headings de marca |
+| deep | `~0.32 0.055 152` | `~#1a3a24` | **Eita (real, dark track)** | superfície de marca profunda / track escuro |
+
+- `--primary-foreground` = `oklch(0.985 0 0)` (quase-branco) — texto sobre o verde, em claro **e** escuro.
+- **No escuro o primary é o MESMO `#09732E`** (não é elevado). Consequência técnica dura em §2.5: o verde-marca só funciona como **preenchimento com texto branco**; **não** serve como cor de texto/ícone sobre o fundo escuro (contraste ~21).
+
+### 2.2 Neutros — cinza-PURO (croma 0)
+
+Cinza neutro puro (croma 0), idêntico ao Eita. Sem tinta de hue.
+
+**Claro** · bg `oklch(1 0 0)` `#ffffff` · card `oklch(1 0 0)` · secondary/muted/accent `oklch(0.97 0 0)` · fg `oklch(0.145 0 0)` · muted-fg `oklch(0.556 0 0)` · border/input `oklch(0.922 0 0)` · ring `oklch(0.708 0 0)`
+
+**Escuro** · bg `oklch(0.20 0 0)` · card `oklch(0.23 0 0)` · secondary/muted/accent `oklch(0.28 0 0)` · fg `oklch(0.985 0 0)` · muted-fg `oklch(0.708 0 0)` · border `oklch(1 0 0 / 12%)` · input `oklch(1 0 0 / 18%)` · ring `oklch(0.556 0 0)`
+
 *(os hexes são referência; a fonte canônica é OKLCH no `design-tokens.json`)*
 
-### 2.3 Semáforo do Orçamento (2% reservado)
+### 2.3 Semáforo do Orçamento (2% reservado — DISTINTO da marca)
 
-A regra do produto: **verde ≥ 20% de margem · âmbar < 20% · vermelho margem negativa.** Hues escolhidos para **máxima distinção perceptual (daltonismo)**: verde **152**, âmbar **82**, vermelho **27**.
+A regra do produto: **verde ≥ 20% de margem · âmbar < 20% · vermelho margem negativa.** O semáforo **não existe no Eita Peças** e é a razão de ser deste DS — por isso tem **cor própria, separada do verde-marca**.
+
+**Princípio da distinção (regra dura):** o `success` é um verde **claramente mais BRILHANTE** que o verde-floresta da marca — lê como "aceso/bom", nunca como um botão. A distinção é de **lightness + croma**, não de hue:
+- **marca** = `oklch(0.486 …)` (escuro, sóbrio);
+- **success** = `oklch(≥0.72 …)` (claro, luminoso).
 
 > **Regra inviolável:** cor **nunca** é o único portador. O estado sempre vem com **ícone + label**: ✓ **Lucrativo** / ▲ **Atenção** / ✕ **Prejuízo**.
 
-**Tema claro**
+| Estado | Hue | Alvo escuro (texto/número sobre o fundo) | Alvo claro | Origem |
+|---|---|---|---|---|
+| **Sucesso** (≥20%) | 152 | `oklch(0.75 0.17 152)` — verde-aceso (**≥ brilho que a marca**) | fill `~oklch(0.58 0.15 152)` + texto branco, ou texto `~oklch(0.52 0.15 152)` | derivado do alvo da fundação (ex. `0.72`) para clarear ≥60 |
+| **Atenção** (<20%) | 82 | `oklch(0.82 0.14 82)` — âmbar | fill âmbar + texto grafite | **novo** (o Eita não tem âmbar) |
+| **Prejuízo** (<0) | ~22–27 | texto `~oklch(0.82 0.16 22)` **bold + ícone**; fill `oklch(0.704 0.191 22.216)` + texto branco | fill `oklch(0.577 0.245 27.325)` + texto branco | **destructive do Eita** |
 
-| Estado | Texto sobre claro | Preenchimento (chip/barra) | Texto sobre preenchimento |
-|---|---|---|---|
-| Sucesso (≥20%) | `success-700` `#086733` | `success` `#1f8a4b` | branco |
-| Atenção (<20%) | `warning-700` `#9a5505` | `warning` `#e8ac1d` | grafite `#3a2a14` |
-| Prejuízo (<0) | `danger-700` `#a91518` | `danger-600` `#c7181d` | branco |
-
-**Tema escuro** (versões luminosas, brilham sobre o fundo)
-
-| Estado | Texto/Número sobre escuro | Preenchimento |
-|---|---|---|
-| Sucesso | `#76e699` | `#1f8a4b` |
-| Atenção | `#ffc75a` | `#e8ac1d` |
-| Prejuízo | `#fb988d` (bold + ícone) | `#cc2827` |
+> **Por que "alvo" e não valor fechado:** o exemplo da fundação (`success` escuro `~oklch(0.72 …)`) mede **APCA 56** sobre o fundo escuro — abaixo do piso ≥60. A lightness que **fecha ≥60** é `~0.75` (mede 61). Os valores acima são os **alvos a fixar na re-validação** (§2.5); o engenheiro de cor trava o token final. Não inventar; derivar do hue/croma até bater o alvo.
 
 ### 2.4 Papéis (o que a UI realmente consome)
 
 | Papel | Claro | Escuro |
 |---|---|---|
-| `--bg` | `#fafcfe` | `#0a1017` |
-| `--surface` | `#ffffff` | `#121921` |
-| `--surface-raised` | `#ffffff` + sombra | `#1b222c` |
-| `--border` | `#e1e5ea` | `#272e38` |
-| `--fg` (texto) | `#192029` | `#eef2f7` |
-| `--fg-muted` (secundário) | `#5d646e` | `#c8ced6` |
-| `--primary` (ação) | `#0a60be` | `#64a6fe` (acento) / fill `#2378df` |
-| `--on-primary` | `#fafcfe` | `#fafcfe` |
+| `--bg` | `#ffffff` `oklch(1 0 0)` | `oklch(0.20 0 0)` |
+| `--surface` / `--card` | `#ffffff` | `oklch(0.23 0 0)` |
+| `--muted` / `--accent` | `oklch(0.97 0 0)` | `oklch(0.28 0 0)` |
+| `--border` | `oklch(0.922 0 0)` | `oklch(1 0 0 / 12%)` |
+| `--fg` (texto) | `oklch(0.145 0 0)` | `oklch(0.985 0 0)` |
+| `--fg-muted` (secundário) | `oklch(0.556 0 0)` | `oklch(0.708 0 0)` |
+| `--primary` (ação) | `#09732E` | `#09732E` (mesmo verde) |
+| `--on-primary` | `oklch(0.985 0 0)` | `oklch(0.985 0 0)` |
+| `--ring` (foco) | `oklch(0.708 0 0)` | `oklch(0.556 0 0)` |
 
-**Dark mode nunca usa `#000`/`#fff` puros** — o fundo é preto **tintado** `oklch(0.17 0.018 256)`. No escuro, o **primário e o semáforo são elevados** (mais claros/luminosos) — é a assinatura premium "acento que brilha sobre o escuro".
+**Dark mode:** fundo **cinza-grafite** `oklch(0.20 0 0)` (não `#000`), card `oklch(0.23 0 0)`. O **primary é o mesmo verde** dos dois lados — a "elevação luminosa" do azul-aço antigo **não existe mais**; quem "acende" sobre o escuro é o **semáforo** (verde-aceso/âmbar), não a marca.
 
-### 2.5 Matriz de contraste (APCA, validada pela math do `oklch-validate.ts`)
+### 2.5 Matriz de contraste (APCA — medida sobre os valores Eita reais)
 
-Alvos: **body ≥ 75 · large ≥ 60 · ui ≥ 45**. Todos os 20 pares declarados **passam**.
+Alvos: **body ≥ 75 · large ≥ 60 · ui ≥ 45**; piso do fundador para pares de texto do semáforo: **≥ 60**. Medições com a math do `oklch-validate.ts` (APCA 0.1.9), sobre os tokens Eita literais.
 
 | Par | Contexto | Lc | Veredito |
 |---|---|---|---|
-| `fg #192029` sobre `bg #fafcfe` | body | 101.4 | passa folgado |
-| `fg-muted #5d646e` sobre `bg` | body | 78.0 | passa (secundário) |
-| `fg-subtle #808790` sobre `bg` | large | 62.0 | passa (rótulos grandes) |
-| branco sobre `primary #0a60be` | body | 82.8 | passa (texto de botão) |
-| `primary-700 #0750a0` sobre `bg` | body | 84.7 | passa (link em corpo) |
-| branco sobre `success #137d41` | body | 78.4 | passa (chip de lucro) |
-| `success-700 #086733` sobre `bg` | body | 81.9 | passa |
-| grafite sobre `warning #e8ac1d` | large | 62.1 | passa (chip de atenção) |
-| `warning-700 #9a5505` sobre `bg` | body | 76.2 | passa |
-| branco sobre `danger #c7181d` | body | 80.3 | passa (chip de prejuízo) |
-| `danger-700 #a91518` sobre `bg` | body | 82.1 | passa |
-| **dark** `fg #eef2f7` sobre `bg #0a1017` | body | 98.7 | passa |
-| **dark** `fg-muted #c8ced6` sobre `bg` | body | 76.2 | passa |
-| **dark** `success #76e699` sobre `bg` | body | 77.8 | passa |
-| **dark** `warning #ffc75a` sobre `bg` | body | 77.7 | passa |
-| **dark** `danger #fb988d` sobre `bg` | large | 61.0 | passa (bold + ícone) |
-| **dark** primary fill `#2378df`, texto branco | large | 72.8 | passa |
-| **dark** `primary #64a6fe` sobre `bg` | ui | 52.9 | passa como acento/borda/ícone |
+| `fg 0.145` sobre `bg #fff` | body | 105.8 | passa folgado |
+| `fg-muted 0.556` sobre `bg #fff` | body | 72.9 | **quase** (large ✓; body 75 por 2.1 — ver caveat) |
+| branco sobre `primary #09732E` | body | 81.3 | passa (texto de botão) |
+| `primary #09732E` sobre `bg #fff` | body | 79.4 | passa (link/ícone no claro) |
+| branco sobre `destructive` (claro) | large | 72.2 | passa (chip/botão de prejuízo) |
+| **dark** `fg 0.985` sobre `bg 0.20` | body | 103.6 | passa |
+| **dark** `fg-muted 0.708` sobre `bg` | — | 50.3 | **NÃO passa** (ver caveat) |
+| **dark** branco sobre `primary #09732E` | body | 81.3 | passa (texto de botão) |
+| **dark** `primary #09732E` sobre `bg` | — | 21.5 | **NÃO** — verde-marca é **fill-only** no escuro |
+| **dark** `success 0.72/0.17/152` sobre `bg` | large | 56.0 | ⚠️ sob o piso — subir p/ `0.75` (→ 61) |
+| **dark** `warning 0.82/0.14/82` sobre `bg` | large | 69.6 | passa |
+| **dark** `danger 0.704/0.19/22` como TEXTO sobre `bg` | — | 47.2 | **NÃO** como texto — clarear p/ `~0.82` (→ 61) + bold + ícone |
 
-> **Limite honesto declarado:** o vermelho em OKLCH tem teto de gamut baixo no claro alto; no **escuro**, o `danger` como texto é puxado para `L0.78` (mais claro, menos saturado) para clarear ≥60 **dentro do gamut sRGB** — por isso é especificado em **peso bold + ícone**. O `primary` no escuro, como cor de acento pura sobre o fundo, clareia para **UI/ícone/borda (≥45)**; **texto de botão** no escuro vai sobre o `primary-fill` (`#2378df`, Lc 72.8), não sobre o fundo.
+> **Caveats honestos (limites reais dos valores Eita, declarados — não defeito):**
+> 1. **`fg-muted` do Eita é justo.** No claro mede 72.9 (passa `large`, fica 2.1 abaixo do `body` 75); no **escuro** mede **50.3** — bom para rótulo/UI grande, **insuficiente para corpo**. Onde `--fg-muted` carregar texto longo, o engenheiro de cor deve escurecer (claro → `~0.52`, mede 77) / clarear (escuro → `~0.75`, mede 57 / `0.78` mede 63). **Item aberto para a re-validação.**
+> 2. **Verde-marca não é cor de texto no escuro** (Lc 21.5). No escuro, o `primary` só aparece como **preenchimento** (texto branco = 81.3), barra da sidebar ativa e ícone **sobre fill**, nunca como texto/ícone solto sobre o fundo. Para acento-texto no escuro, use `--fg` ou o **semáforo**.
+> 3. **Semáforo precisa de trava final.** `success` escuro fecha ≥60 em `L≈0.75`; `danger` como **texto** no escuro precisa clarear para `L≈0.82` (+ bold + ícone) — como **fill** com texto branco já passa. Estes são os **alvos** de §2.3; a fixação dos tokens é do engenheiro de cor + QA.
+>
+> **Re-validação obrigatória (o fundador pediu ≥60 nos pares de texto, claro e escuro):**
+> `bun .claude/skills/frontend-build-modes/scripts/oklch-validate.ts design-systems/gdelta/design-tokens.json`
 
 ---
 
 ## 3. Tipografia
 
-Pareamento **display + body distinto**, todas **web-available via Google Fonts**. Zero Inter/Roboto/Arial como escolha estética.
+Adotamos a tipografia do **Eita Peças**: **Figtree** (display **e** body) e **Geist Mono** (numérico/tabular). Substitui Space Grotesk / Plus Jakarta Sans / IBM Plex Mono. As variáveis `--font-display` / `--font-body` / `--font-numeric` **permanecem** (menos churn nos consumidores), apenas **apontam para as novas fontes**.
 
-- **Display — `Space Grotesk`** (grotesk geométrica, técnica, com tabular figures). Lê como **instrumento de precisão** — combina com a metáfora do painel. Headings, números de marca, overlines.
-- **Body — `Plus Jakarta Sans`** (humanista, calorosa, altamente legível). "Segura" a página e fala com o dono **não-técnico** sem frieza.
-- **Numérica — `IBM Plex Mono`** (tabular). **Crítica para o produto:** R$, lucro, margem e a tabela do orçamento alinham na vertical e não "dançam" quando o valor muda ao vivo. Use em toda métrica financeira.
+- **Display — `Figtree`** (grotesca humanista, moderna, limpa). Headings, números de marca, overlines. Lê como o Eita: sólido e direto.
+- **Body — `Figtree`** (a mesma família). Uma família só de texto dá a unidade shadcn/Eita. Legível e calorosa para o dono não-técnico.
+- **Numérica — `Geist Mono`** (tabular). **Crítica para o produto:** R$, lucro, margem e a tabela do orçamento alinham na vertical e não "dançam" quando o valor muda ao vivo. Use em toda métrica financeira.
 
-**Razão de escala 1.2 (minor third)** — apertada, **densidade de produto/dashboard** (não landing dramática). Tudo fluido com `clamp()`, sem breakpoints de font-size.
+**Razão de escala 1.2 (minor third)** — apertada, **densidade de produto/dashboard**. Tudo fluido com `clamp()`, sem breakpoints de font-size.
 
 | Nível | Token / `clamp()` | Família | Peso |
 |---|---|---|---|
-| display | `--text-display` 2.75→4.5rem | Space Grotesk | 700 |
-| metric / metric-lg | `--text-metric(-lg)` 2.5→5.5rem | **IBM Plex Mono** (tnum) | 600 |
-| h1 | `--text-h1` 2→3rem | Space Grotesk | 700 |
-| h2 | `--text-h2` 1.5→2.25rem | Space Grotesk | 600 |
-| h3 | `--text-h3` 1.25→1.5rem | Space Grotesk | 600 |
-| body-lg | `--text-body-lg` 1.06→1.125rem | Plus Jakarta Sans | 400 |
-| body | `--text-body` 0.94→1rem | Plus Jakarta Sans | 400 |
-| small | `--text-small` 0.81→0.875rem | Plus Jakarta Sans | 400/500 |
-| caption | `--text-caption` 0.75→0.81rem | Plus Jakarta Sans | 500 |
-| overline | `--text-overline` 0.69→0.75rem · `tracking 0.08em` · UPPER | Space Grotesk | 600 |
+| display | `--text-display` 2.75→4.5rem | Figtree | 700 |
+| metric / metric-lg | `--text-metric(-lg)` 2.5→5.5rem | **Geist Mono** (tnum) | 600 |
+| h1 | `--text-h1` 2→3rem | Figtree | 700 |
+| h2 | `--text-h2` 1.5→2.25rem | Figtree | 600 |
+| h3 | `--text-h3` 1.25→1.5rem | Figtree | 600 |
+| body-lg | `--text-body-lg` 1.06→1.125rem | Figtree | 400 |
+| body | `--text-body` 0.94→1rem | Figtree | 400 |
+| small | `--text-small` 0.81→0.875rem | Figtree | 400/500 |
+| caption | `--text-caption` 0.75→0.81rem | Figtree | 500 |
+| overline | `--text-overline` 0.69→0.75rem · `tracking 0.08em` · UPPER | Figtree | 600 |
 
 - **Measure:** `68ch` para texto corrido.
 - **Leading:** display 1.02 · heading 1.12 · body 1.55. **Tracking:** display −0.02em · heading −0.01em · overline +0.08em.
-- **Tabular nums obrigatório** em valores: classe `.tabular` aplica `font-variant-numeric: tabular-nums`.
+- **Tabular nums obrigatório** em valores: classe `.tabular` aplica `font-variant-numeric: tabular-nums` (Geist Mono).
 
 ---
 
 ## 4. Espaçamento, raio, elevação, motion
 
 - **Espaço — base 8px** (incrementos de 4 no ajuste fino): `3xs 2 · 2xs 4 · xs 8 · sm 12 · md 16 · lg 24 · xl 32 · 2xl 48 · 3xl 64 · 4xl 96`. Conteúdo `clamp(1rem,4vw,2rem)`, seção `clamp(2.5rem,6vh,4rem)`. Densidade de produto.
-- **Raio (hierárquico, não uniforme):** `xs 4 · control 8` (botões/inputs) · `card 12` · `panel 16` (painel de lucro) · `lg 20` · `pill 999` (chips do semáforo). Industrial-sofisticado: cantos definidos, não pílula geral.
-- **Elevação — sombras tintadas com o hue** (não preto puro), profundidade coerente com o aço. `xs · sm · md · lg · xl` + `focus`. No escuro, sombra preta + halo de foco no primário.
+- **Raio — base `--radius: 0.499rem`** (o valor do Eita Peças). A escala segue a do Eita e mapeia nos papéis do produto:
+
+  | Token Eita | Cálculo | ≈ | Papel no produto |
+  |---|---|---|---|
+  | `--radius-sm` | `r − 4px` | ~4px | chips pequenos, badges |
+  | `--radius-md` | `r − 2px` | ~6px | **control** (botões/inputs) |
+  | `--radius-lg` | `r` | ~8px | **card** |
+  | `--radius-xl` / `2xl` | `r + 4/8px` | ~12–16px | **panel** (painel de lucro) |
+  | `pill` | `999px` | — | chips do semáforo |
+
+  Industrial-sofisticado, coerente com o Eita: cantos definidos, não pílula geral (exceto os chips do semáforo).
+- **Elevação — sombras NEUTRAS** (croma 0, acompanhando os neutros cinza-puro; **sem** a tinta de hue do azul-aço antigo). `xs · sm · md · lg · xl` + `focus`. No escuro, sombra preta + anel de foco no `--ring` neutro.
 - **Motion — personalidade `tech`:** rápido, funcional, **sem bounce decorativo**. `--ease: cubic-bezier(0.4,0,0.2,1)`. Durações: instant 100 · fast 150 · normal 240 · slow 360ms.
   - **Exceções de propósito (a metáfora do medidor):** o **contador de lucro/margem ao vivo** anima com `--ease-spring` em ~600ms (`--dur-counter`) ao recalcular; o **semáforo pulsa 1×** ao **trocar de faixa** (ex.: cruzar 20%). Nada de scroll-hijacking.
-  - **Exceção documentada — revelação do arco (assinatura):** o **Medidor** (`medidor.tsx`, `medidor-lucro.tsx`, `arco-proporcao.tsx`) revela o arco animando `stroke-dashoffset`, e não `transform/opacity`. É a assinatura literal do "mostrador enchendo" — sem equivalente fiel só com transform. Fica motion-safe e é **desligada** por `prefers-reduced-motion` (o arco aparece no valor final, instantâneo). Esta é a **única** propriedade fora de `transform/opacity` autorizada a animar no DS.
+  - **Exceção documentada — revelação do arco (assinatura):** o **Medidor** (`medidor.tsx`, `medidor-lucro.tsx`, `arco-proporcao.tsx`) revela o arco animando `stroke-dashoffset`, e não `transform/opacity`. É a assinatura literal do "mostrador enchendo". Fica motion-safe e é **desligada** por `prefers-reduced-motion` (o arco aparece no valor final, instantâneo). Esta é a **única** propriedade fora de `transform/opacity` autorizada a animar no DS.
   - `prefers-reduced-motion` **obrigatório**: desliga tudo (binário), inclusive o contador — o número troca instantâneo.
 
 ---
 
 ## 5. Como aplicar (Next.js 16 + Tailwind v4)
 
-### 5.1 Fontes (next/font/google) — substitui o boilerplate Geist
+### 5.1 Fontes (next/font) — Figtree + Geist Mono, substitui o boilerplate
 
 Em `src/app/layout.tsx`:
 
 ```tsx
-import { Space_Grotesk, Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
+import { Figtree } from "next/font/google";
+import { GeistMono } from "geist/font/mono"; // ou next/font/google -> Geist_Mono
 import "./globals.css";
 
-const display = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-display-next",
-  display: "swap",
-});
-const body = Plus_Jakarta_Sans({
+const figtree = Figtree({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-body-next",
-  display: "swap",
-});
-const mono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-numeric-next",
+  variable: "--font-figtree",
   display: "swap",
 });
 
@@ -190,8 +197,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="pt-BR"
-      // tema: 'dark' ativa o bloco escuro. Persista a preferência do usuário.
-      className={`${display.variable} ${body.variable} ${mono.variable} h-full antialiased`}
+      // "Modo oficina": escuro é o padrão; claro é opt-in pelo toggle (anti-flash lê o tema antes da hidratação).
+      className={`${figtree.variable} ${GeistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">{children}</body>
@@ -200,40 +207,40 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-> **Conecte as fontes do Next aos tokens.** No `tokens.css`, troque os três `--font-*` para apontar para as variáveis do next/font, mantendo os fallbacks:
+> **Conecte as fontes aos tokens.** No `tokens.css`, os três `--font-*` do produto apontam para as novas fontes, mantendo os fallbacks:
 > ```css
-> --font-display: var(--font-display-next), 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
-> --font-body:    var(--font-body-next), 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-> --font-numeric: var(--font-numeric-next), 'IBM Plex Mono', ui-monospace, monospace;
+> --font-display: var(--font-figtree), ui-sans-serif, system-ui, -apple-system, sans-serif;
+> --font-body:    var(--font-figtree), ui-sans-serif, system-ui, -apple-system, sans-serif;
+> --font-numeric: var(--font-geist-mono), ui-monospace, monospace;
 > ```
-> *(Alternativa sem build de fonte do Next: adicione `@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');` no topo do CSS. O `next/font` é preferível: zero layout shift, self-host automático.)*
+> *(Display e body são a MESMA família — Figtree — de propósito: é a unidade shadcn/Eita.)*
 
 ### 5.2 CSS
 
-`src/app/globals.css` já tem `@import "tailwindcss";`. **Cole o conteúdo de `tokens.css` logo abaixo** (ele já inclui `@theme inline`, base, foco, reduced-motion). Substitui o `:root`/`@theme`/`body` do boilerplate atual (que usa Arial — remover).
+`src/app/globals.css` já tem `@import "tailwindcss";`. **Cole o conteúdo de `tokens.css` logo abaixo** (ele já inclui `@theme inline`, base, foco, reduced-motion). Substitui o `:root`/`@theme`/`body` do boilerplate (que usa Arial — remover).
 
 ### 5.3 Dark mode
 
-O `tokens.css` define o escuro em `.dark, [data-theme="dark"]`. Para integrar com utilitários `dark:` do Tailwind v4, declare a variante apontando para a mesma classe:
+O `tokens.css` define o escuro em `.dark, [data-theme="dark"]`. Integração com utilitários `dark:` do Tailwind v4:
 
 ```css
 /* logo após @import "tailwindcss"; */
 @custom-variant dark (&:where(.dark, .dark *));
 ```
 
-Toggle (sem flash): defina a classe `dark` no `<html>` via script inline lendo `localStorage`/`prefers-color-scheme` antes da hidratação.
+**Modo oficina:** o escuro é o **padrão** (herança do Eita "sólido como aço"); o claro é opt-in pelo toggle. Anti-flash: defina a classe no `<html>` via script inline lendo `localStorage`/`prefers-color-scheme` antes da hidratação.
 
 ### 5.4 Utilitários gerados (exemplos)
 
 `@theme` produz classes mapeadas aos papéis — **funcionam em light e dark automaticamente**:
 
 ```
-bg-bg  bg-surface  bg-surface-raised  text-fg  text-fg-muted  border-border
-bg-primary  text-on-primary  hover:bg-primary-hover  ring-ring
-text-success  bg-success-bg  bg-success-tint   (idem warning / danger)
-rounded-card  rounded-panel  rounded-pill
+bg-background  bg-card  text-foreground  text-muted-foreground  border-border
+bg-primary  text-primary-foreground  hover:bg-primary/90  ring-ring
+text-success  bg-success/10   (idem warning / danger)   ← tokens do semáforo, DISTINTOS do primary
+rounded-md  rounded-lg  rounded-xl  rounded-pill
 shadow-sm  shadow-md  shadow-lg
-font-display  font-numeric  text-metric  text-h2  text-overline
+font-sans  font-mono  text-metric  text-h2  text-overline
 ease-spring
 ```
 
@@ -241,38 +248,38 @@ ease-spring
 
 ## 6. Atoms (especificação)
 
-- **Botão primário:** `bg-primary` + `text-on-primary`, `rounded-control`, peso 600, `min-height 44px`, padding `12px 20px`. Hover `bg-primary-hover`; active `scale-[0.98]`. Foco: `--shadow-focus` (anel 3px). No **escuro**, o fill é `--primary-fill` (texto branco passa body/large).
-- **Botão secundário:** `bg-surface`, `text-fg`, `border-border`; hover `bg-bg-subtle`.
-- **Link:** `primary-700` (`#0750a0`) em corpo no claro / `--primary` no escuro; underline no hover.
-- **Input:** `border-border`, `rounded-control`, altura 44px, label acima (`text-fg`), ajuda em `text-fg-muted`, erro em `text-danger` + ícone. Foco: borda `--ring` + anel.
-- **Chip do semáforo:** `rounded-pill`, ícone + label. Lucrativo → `bg-success-tint` / `text-success` (ou fill sólido em destaque). Atenção → warning. Prejuízo → danger.
+- **Botão primário:** `bg-primary` (#09732E) + `text-primary-foreground` (branco), `rounded-md`, peso 600, `min-height 44px`, padding `12px 20px`. Hover `bg-primary/90` (≈ `#0a8538`); active `scale-[0.98]`. Foco: anel `--ring` 3px. No **escuro** o fill é o **mesmo verde** (texto branco passa body/large).
+- **Botão secundário:** `bg-secondary` (`oklch(0.97 0 0)` / dark `0.28`), `text-foreground`, `border-border`; hover leve.
+- **Link:** `primary` (#09732E) em corpo no claro; underline no hover. **No escuro, link não usa o verde-marca como texto** (contraste 21) — usa `--fg` sublinhado ou o verde só como realce de fundo/ícone sobre fill.
+- **Input:** `border-border`, `rounded-md`, altura 44px, label acima (`text-foreground`), ajuda em `text-muted-foreground`, erro em `text-danger` + ícone. Foco: borda `--ring` + anel.
+- **Chip do semáforo:** `rounded-pill`, ícone + label. Lucrativo → verde-**aceso** (`success`, ≠ verde-marca) / Atenção → âmbar (`warning`) / Prejuízo → vermelho (`danger`). Fill sólido com texto legível ou tint + texto-cor conforme §2.5.
 
 ## 7. Molecules / Organisms
 
-- **KPI card (medidor):** `surface` + `shadow-sm`, `rounded-card`. Rótulo `overline` (UPPER, tracking +), valor em **`text-metric` mono tabular**, delta com ícone ↑/↓ colorido pelo semáforo (com sinal +/−, nunca só cor).
+- **KPI card (medidor):** `card` + `shadow-sm`, `rounded-lg`. Rótulo `overline` (UPPER, tracking +), valor em **`text-metric` Geist Mono tabular**, delta com ícone ↑/↓ colorido pelo semáforo (com sinal +/−, nunca só cor).
 - **Painel de Lucro (herói do Orçamento):** ver §8.
-- **Tabela de itens:** linhas com `border-border`, números à direita em `.tabular`, zebra com `bg-bg-subtle`. Touch ≥44px nas ações de linha.
-- **Header/Sidebar (dashboard-shell):** sidebar `surface` com `border-border`, item ativo com barra `primary` à esquerda + peso 600; topbar com busca e toggle de tema.
+- **Tabela de itens:** linhas com `border-border`, números à direita em `.tabular` (Geist Mono), zebra com `bg-muted`. Touch ≥44px nas ações de linha.
+- **Header/Sidebar (dashboard-shell):** sidebar `card` com `border-border`, item ativo com **barra verde-marca à esquerda** + peso 600 (padrão Eita); topbar com busca e toggle de tema. Grupos Comercial/Produção/Financeiro.
 
 ---
 
 ## 8. Aplicação na tela de Orçamento (herói)
 
-Layout **assimétrico** (proibido `1fr 1fr 1fr`): **formulário denso à esquerda** (itens, peças, mão de obra, tinta) + **Painel de Lucro fixo/sticky à direita** (`rounded-panel`, `surface-raised`, `shadow-lg`).
+Layout **assimétrico** (proibido `1fr 1fr 1fr`): **formulário denso à esquerda** (itens, peças, mão de obra, tinta) + **Painel de Lucro fixo/sticky à direita** (`rounded-xl`, `card`/surface-raised, `shadow-lg`).
 
 No Painel de Lucro, **ao vivo**:
-1. **Lucro (R$)** em `text-metric-lg` mono tabular, cor pelo semáforo.
+1. **Lucro (R$)** em `text-metric-lg` Geist Mono tabular, cor pelo semáforo (verde-aceso/âmbar/vermelho — **nunca o verde-marca**).
 2. **Margem (%)** em `text-metric` mono, com o **chip de estado** (ícone+label).
 3. **Barra de margem** com marca dos 20% (limiar verde/âmbar) e do 0% (âmbar/vermelho).
 4. Recalcula com `--ease-spring` / `--dur-counter`; **pulso 1×** ao cruzar um limiar.
 
-Mapa de estado → token:
+Mapa de estado → token (semáforo, DISTINTO da marca):
 
-| Margem | Estado | Light (texto/realce) | Dark |
+| Margem | Estado | Claro | Escuro (alvo) |
 |---|---|---|---|
-| **≥ 20%** | ✓ Lucrativo | `success-700` / `success` | `#76e699` |
-| **0–20%** | ▲ Atenção | `warning-700` / `warning` | `#ffc75a` |
-| **< 0%** | ✕ Prejuízo | `danger-700` / `danger-600` | `#fb988d` (bold) |
+| **≥ 20%** | ✓ Lucrativo | verde-aceso `success` (fill `~0.58/0.15/152` + branco) | `oklch(0.75 0.17 152)` |
+| **0–20%** | ▲ Atenção | âmbar `warning` (fill + grafite) | `oklch(0.82 0.14 82)` |
+| **< 0%** | ✕ Prejuízo | vermelho `danger` (fill `0.577/0.245/27` + branco) | texto `~0.82/0.16/22` **bold** / fill `0.704/0.19/22` |
 
 Tom do copy: **"Margem 23% — este orçamento dá R$ 1.240 de lucro."** / **"Margem 11% — atenção: abaixo da sua meta de 20%."** / **"Prejuízo de R$ 380 — revise peças ou mão de obra."**
 
@@ -280,11 +287,13 @@ Tom do copy: **"Margem 23% — este orçamento dá R$ 1.240 de lucro."** / **"Ma
 
 ## 9. Proibições (respeitadas)
 
-Inter/Roboto/Arial como escolha estética · purple-on-white · ciano genérico · grids `1fr 1fr 1fr` no Orçamento · cor como único portador (semáforo sempre com ícone+label) · `#000`/`#fff` puros no escuro · `outline:none` sem substituto (foco 3px sempre) · touch < 44px · scroll-hijacking (Lenis/Locomotive) · animar top/left/width/height (só transform/opacity).
+Fontes-clichê (Inter/Roboto/Arial) como escolha estética · **roxo/purple** (cliché de "AI slop") · **verde-marca #09732E como cor do semáforo** (o "lucro" tem verde-aceso próprio — nunca o verde de botão) · **verde-marca como texto/ícone sobre o fundo escuro** (fill-only no dark) · neutros tintados (agora cinza-PURO croma 0) · grids `1fr 1fr 1fr` no Orçamento · cor como único portador (semáforo sempre com ícone+label) · `#000`/`#fff` puros no fundo escuro (usar `oklch(0.20 0 0)`) · `outline:none` sem substituto (foco 3px sempre) · touch < 44px · scroll-hijacking (Lenis/Locomotive) · animar top/left/width/height (só transform/opacity; exceção: `stroke-dashoffset` do Medidor).
 
 ## 10. Validação e gaps
 
-- **Cor:** 100% in-gamut sRGB; 20/20 pares APCA nos alvos (math idêntica ao `oklch-validate.ts`). Re-rodar oficial: `bun .claude/skills/frontend-build-modes/scripts/oklch-validate.ts design-systems/gdelta/design-tokens.json`.
-- **Limite real:** vermelho no escuro (gamut) — `danger` puxado para L0.78 + bold + ícone para clarear ≥60 in-gamut. Declarado, não defeito.
-- **Re-temar:** mudar **só** `--brand-hue` re-tinge primários + neutros + sombras. Semânticos têm hue fixo (significado do semáforo não pode migrar).
-- **Logo/wordmark:** fora do escopo deste DS (tokens de cor/tipo/motion). Quando existir, usar `primary-800` sobre claro / `fg` sobre escuro.
+- **Marca/neutros:** valores **literais do Eita Peças** (`#09732E`, cinza croma 0, radius 0.499rem, Figtree, Geist Mono) — não derivados de brief. Fonte: `referencia-eitapecas.md` + `globals.css` do Eita (só-leitura).
+- **APCA medido** (§2.5): brand/neutros passam nos papéis principais; **3 caveats honestos** abertos para o engenheiro de cor + QA — `fg-muted` justo (escuro 50.3), verde-marca fill-only no escuro, e trava final do semáforo (`success` L≈0.75, `danger`-texto L≈0.82+bold). O fundador pediu **re-validação ≥60** nos pares de texto (claro e escuro).
+- **Semáforo:** hues distintos e perceptualmente separados (verde 152 / âmbar 82 / vermelho ~22–27), **claramente mais brilhantes que a marca** — casam com a regra de margem (≥20% / <20% / <0) e **nunca** colidem com o verde-floresta de botão. Sempre ícone+label.
+- **Re-temar:** a marca é um **valor fixo** (#09732E), não um `--brand-hue` paramétrico como antes; trocar a marca é trocar o token, não re-tingir um sistema single-hue. Os semânticos do semáforo têm hue próprio e **não** migram (o significado não pode mudar).
+- **Re-rodar validação oficial:** `bun .claude/skills/frontend-build-modes/scripts/oklch-validate.ts design-systems/gdelta/design-tokens.json`.
+- **Logo/wordmark:** fora do escopo deste DS (tokens de cor/tipo/motion). O Eita Gestão mantém BrandMark próprio; quando aplicado sobre cor, usar verde-marca sobre claro / `--fg` sobre escuro.

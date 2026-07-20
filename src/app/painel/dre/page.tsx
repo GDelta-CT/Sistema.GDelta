@@ -215,7 +215,7 @@ export default function DrePage() {
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · DRE"
+        overline="Eita Gestão · DRE"
         titulo="Demonstração de resultado"
         descricao="A DRE em estrutura contábil-padrão — da receita das suas OS ao resultado líquido, com análise vertical e os derivados de gestão."
         acao={<VoltarPainel />}

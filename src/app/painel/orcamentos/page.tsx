@@ -412,7 +412,7 @@ export default function OrcamentosPage() {
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Orçamento"
+        overline="Eita Gestão · Orçamento"
         titulo="Novo orçamento"
         descricao="Monte itens, acompanhe a margem em tempo real e aprove a proposta."
         acao={

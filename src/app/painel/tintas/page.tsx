@@ -104,7 +104,7 @@ export default function TintasPage() {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
-        overline="GDelta · Tintas"
+        overline="Eita Gestão · Tintas"
         titulo="Fórmulas de tinta"
         descricao="Custeie a cor pela receita de bases, por grama — a base da margem ao vivo honesta na pintura."
         acao={<VoltarPainel />}

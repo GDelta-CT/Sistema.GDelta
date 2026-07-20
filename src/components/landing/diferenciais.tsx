@@ -229,7 +229,7 @@ export function Diferenciais() {
     >
       <Reveal className="max-w-2xl">
         <p className="text-overline font-display font-semibold uppercase tracking-[0.08em] text-primary">
-          Por que o G Delta
+          Por que o Eita Gestão
         </p>
         <h2
           id="diferenciais-titulo"
