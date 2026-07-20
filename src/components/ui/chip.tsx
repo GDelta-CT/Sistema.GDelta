@@ -18,11 +18,20 @@
 import type { Icon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
-/** Tons disponíveis — idênticos aos do `StatusChip`, mapeados via tokens. */
+/**
+ * Tons do Chip. Categoria NÃO carrega semáforo, então o uso canônico é
+ * `primary` | `neutral` (realce neutro, sem cor de estado).
+ *
+ * `success` | `warning` | `danger` seguem no tipo apenas por compatibilidade
+ * com telas legadas que ainda tingem categorias com o `ChipTone` de
+ * `@/lib/status` — mas são RESERVADOS ao `StatusChip`: verde/âmbar/vermelho são
+ * ESTADO, nunca decoração. Não introduzir novos usos semânticos aqui; migre
+ * para `StatusChip` quando o status for real.
+ */
 type Tone = 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
 
 type ChipProps = {
-  /** Tom da pílula. Padrão `neutral` — categoria não tem semáforo. */
+  /** Tom da pílula. Padrão `neutral` — categoria não tem semáforo. Prefira `primary`/`neutral`. */
   tone?: Tone;
   /** Ícone Phosphor opcional (o componente, ex.: `Tag`). Decorativo. */
   icon?: Icon;

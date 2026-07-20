@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  ArrowLeft,
   ArrowRight,
   ChartLineUp,
   Wallet,
@@ -34,6 +33,7 @@ import { guardarSessao } from '@/lib/demo/session';
 import { useAnimatedNumber } from '@/hooks/use-animated-number';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
+import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { StatusChip } from '@/components/ui/status-chip';
 import { Medidor } from '@/components/ui/medidor';
 import { statusMargem, type ChipTone } from '@/lib/status';
@@ -221,7 +221,7 @@ function MedidorRoi({ roiPct, tom }: { roiPct: number; tom: (typeof VISUAL_TOM)[
       ariaLabel={`Retorno sobre investimento ${roiPct.toFixed(0)} por cento`}
       className="max-w-[18rem]"
     >
-      <span className={`font-numeric text-metric-lg leading-none tracking-tight tabular-nums ${tom.texto}`}>
+      <span className={`font-numeric text-metric leading-none tracking-tight tabular-nums ${tom.texto}`}>
         {Math.round(animado)}%
       </span>
       <span className="text-overline uppercase tracking-[0.12em] text-fg-subtle">ROI / mês</span>
@@ -298,7 +298,7 @@ function CardRoi() {
           step="0.01"
           ajuda="valor médio da hora no pátio — ajuste pro seu caso"
         />
-        <div className="flex flex-col justify-center rounded-card border border-border bg-surface px-4 py-3">
+        <div className="flex flex-col justify-center rounded-card border border-border bg-surface p-5">
           <span className="text-caption text-fg-subtle">Economia gerada / mês</span>
           <span className="mt-0.5 font-numeric text-h3 leading-none tabular-nums text-fg">{fmt(economia)}</span>
         </div>
@@ -476,7 +476,7 @@ export default function FinanceiroPage() {
   };
 
   if (estado === 'carregando') {
-    return <PainelSkeleton maxWidth="max-w-5xl" />;
+    return <PainelSkeleton maxWidth="max-w-7xl" />;
   }
 
   // "Sem dados em lugar nenhum": nenhuma OS (KPIs null) e os funis vazios, sem
@@ -511,15 +511,7 @@ export default function FinanceiroPage() {
         overline="GDelta · Financeiro"
         titulo="Financeiro"
         descricao="Receita, funil e margem — derivados das suas OS e orçamentos."
-        acao={
-          <Link
-            href="/painel"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border px-3 py-2 text-small text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
-          >
-            <ArrowLeft size={16} weight="bold" aria-hidden />
-            Painel
-          </Link>
-        }
+        acao={<VoltarPainel />}
       />
 
       {vazioGeral ? (
@@ -544,7 +536,7 @@ export default function FinanceiroPage() {
            * Coluna de detalhe enxuta: os números-herói (count-up) e o medidor *
            * de margem real ficam fixos enquanto o conteúdo maior rola ao lado. */}
           <aside className="min-w-0 lg:col-span-4">
-            <div className="space-y-3.5 lg:sticky lg:top-6">
+            <div className="space-y-5 lg:sticky lg:top-6">
               <section aria-labelledby="resumo-titulo">
                 <h2 id="resumo-titulo" className="mb-4 font-display text-h3 text-fg">
                   Visão geral
@@ -563,7 +555,7 @@ export default function FinanceiroPage() {
                     Nenhuma OS ainda — os indicadores aparecem após a primeira aprovação.
                   </p>
                 ) : (
-                  <div className="space-y-3.5">
+                  <div className="space-y-5">
                     {/* Receita / ticket: mostradores-herói (currency) com count-up.
                         O trilho superior é o "arco" aceso do mostrador (estático). */}
                     {HERO.map(({ chave, rotulo, ajuda, Icone, medalhao, trilho, valor }) => (
@@ -576,7 +568,7 @@ export default function FinanceiroPage() {
                           <span className="text-overline uppercase tracking-[0.12em] text-fg-subtle">{rotulo}</span>
                           <span
                             aria-hidden
-                            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill ${medalhao}`}
+                            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control ${medalhao}`}
                           >
                             <Icone size={18} weight="duotone" />
                           </span>
@@ -625,14 +617,14 @@ export default function FinanceiroPage() {
                   Ordens de serviço
                 </h2>
                 {/* Contadores de OS por status (semáforo via tokens). */}
-                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
                   {CONTADORES.map(({ chave, rotulo, Icone, chip }) => (
                     <article
                       key={chave}
-                      className="flex items-center gap-3 rounded-card border border-border bg-surface p-4 shadow-xs transition-[border-color,box-shadow] duration-200 ease-default hover:border-border-strong hover:shadow-sm"
+                      className="flex items-center gap-3 rounded-card border border-border bg-surface p-5 shadow-sm transition-[border-color,box-shadow] duration-200 ease-default hover:border-border-strong hover:shadow-md"
                     >
-                      <span aria-hidden className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${chip}`}>
-                        <Icone size={20} weight="duotone" />
+                      <span aria-hidden className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control ${chip}`}>
+                        <Icone size={18} weight="duotone" />
                       </span>
                       <div className="min-w-0">
                         <p className="font-numeric text-h3 leading-none tabular-nums text-fg">{num(Number(k[chave]))}</p>
@@ -651,7 +643,7 @@ export default function FinanceiroPage() {
               Funil
             </h2>
 
-            <div className="grid gap-3.5 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               {/* Funil de OS: qtd + valor por status. */}
               <article className="rounded-card border border-border bg-surface p-5 shadow-sm">
                 <p className="mb-4 text-overline uppercase tracking-[0.12em] text-fg-subtle">OS por status</p>
@@ -760,11 +752,11 @@ export default function FinanceiroPage() {
                     return (
                       <li
                         key={c.cliente_id ?? `${c.cliente_nome}-${i}`}
-                        className="flex items-center gap-3 rounded-control border border-border bg-surface px-3.5 py-3 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
+                        className="flex items-center gap-3 rounded-control border border-border bg-surface px-4 py-3 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
                       >
                         <span
                           aria-hidden
-                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control font-numeric text-small font-semibold ${
+                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control font-numeric text-small font-semibold ${
                             lider ? 'bg-primary/10 text-primary' : 'bg-surface-sunken text-fg-muted'
                           }`}
                         >
@@ -825,7 +817,7 @@ export default function FinanceiroPage() {
                     return (
                       <li
                         key={o.os_id}
-                        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border border-border bg-surface px-3.5 py-3 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
+                        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border border-border bg-surface px-4 py-3 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
                       >
                         <span className="font-numeric text-small font-semibold text-fg">OS-{num(o.numero)}</span>
                         <div className="ml-auto flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -869,7 +861,7 @@ export default function FinanceiroPage() {
               Gargalos do pátio
             </h2>
 
-            <div className="grid gap-3.5 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               {/* Estouro de insumo: estimado × consumido × estouro por OS. */}
               <article className="rounded-card border border-border bg-surface p-5 shadow-sm">
                 <p className="mb-4 flex items-center gap-2 text-overline uppercase tracking-[0.12em] text-fg-subtle">
@@ -891,7 +883,7 @@ export default function FinanceiroPage() {
                       return (
                         <li
                           key={o.os_comercial_id}
-                          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border border-border bg-surface px-3.5 py-3 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
+                          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border border-border bg-surface px-4 py-3 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
                         >
                           <span className="font-numeric text-small font-semibold text-fg">OS-{num(o.numero)}</span>
                           <div className="ml-auto flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -936,7 +928,7 @@ export default function FinanceiroPage() {
                       return (
                         <li
                           key={c.os_comercial_id}
-                          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border border-border bg-surface px-3.5 py-3 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
+                          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border border-border bg-surface px-4 py-3 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
                         >
                           <span className="font-numeric text-small font-semibold text-fg">
                             {numeroOs != null ? `OS-${num(numeroOs)}` : 'OS sem número'}

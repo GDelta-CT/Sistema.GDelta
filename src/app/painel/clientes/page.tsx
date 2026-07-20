@@ -331,7 +331,7 @@ export default function ClientesPage() {
         <button
           type="submit"
           disabled={salvando}
-          className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-hover active:scale-[0.98] disabled:opacity-60"
+          className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-small font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-hover active:scale-[0.98] disabled:opacity-60"
         >
           {!salvando && <Plus size={18} weight="bold" aria-hidden="true" />}
           {salvando ? 'Salvando…' : 'Adicionar cliente'}
@@ -377,7 +377,7 @@ export default function ClientesPage() {
                   className="flex items-center gap-4 rounded-card border border-border bg-surface p-4 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
                 >
                   <span
-                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${swatchTipo[ap.tone]}`}
+                    className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control ${swatchTipo[ap.tone]}`}
                     aria-hidden="true"
                   >
                     <Icone size={20} weight="fill" />

@@ -213,11 +213,11 @@ export default function ImportarNotaPage() {
   }
 
   if (fase === 'carregando') {
-    return <PainelSkeleton maxWidth="max-w-4xl" />;
+    return <PainelSkeleton maxWidth="max-w-3xl" />;
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
         overline="GDelta · Estoque"
         titulo="Importar nota de compra"
@@ -255,7 +255,7 @@ export default function ImportarNotaPage() {
 
           <label
             htmlFor="xml-file"
-            className="mt-5 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control bg-primary px-5 font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98]"
+            className="mt-5 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control bg-primary px-5 text-small font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98]"
           >
             <UploadSimple size={18} weight="bold" aria-hidden />
             Escolher arquivo
@@ -336,16 +336,18 @@ export default function ImportarNotaPage() {
                 return (
                   <li
                     key={`${linha.origem.codigo}-${idx}`}
-                    className={`px-4 py-3.5 transition-colors ${linha.incluir ? '' : 'opacity-55'}`}
+                    className={`px-4 py-3 transition-colors ${linha.incluir ? '' : 'opacity-55'}`}
                   >
-                    <div className="flex items-start gap-3">
-                      <input
-                        type="checkbox"
-                        checked={linha.incluir}
-                        onChange={() => alternarIncluir(idx)}
-                        aria-label={`Incluir ${linha.origem.descricao}`}
-                        className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-primary)]"
-                      />
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <span className="flex min-h-11 items-start justify-center pt-1">
+                        <input
+                          type="checkbox"
+                          checked={linha.incluir}
+                          onChange={() => alternarIncluir(idx)}
+                          aria-label={`Incluir ${linha.origem.descricao}`}
+                          className="h-4 w-4 shrink-0 accent-[var(--color-primary)]"
+                        />
+                      </span>
 
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -381,34 +383,37 @@ export default function ImportarNotaPage() {
                           </p>
                         )}
 
-                        {/* Categoria só importa para item NOVO (vai ser criado). */}
-                        {novo && (
-                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                            <span className="text-caption text-fg-subtle">categoria:</span>
-                            {CATEGORIAS_ESTOQUE.map((c) => {
-                              const Icone = iconeCategoria[c.id];
-                              const ativo = linha.categoria === c.id;
-                              return (
-                                <button
-                                  key={c.id}
-                                  type="button"
-                                  onClick={() => alterarCategoria(idx, c.id)}
-                                  aria-pressed={ativo}
-                                  className={`inline-flex min-h-9 items-center gap-1 rounded-pill border px-2.5 py-1 text-caption font-medium transition-colors ${
-                                    ativo
-                                      ? 'border-primary bg-primary/10 text-primary'
-                                      : 'border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg'
-                                  }`}
-                                >
-                                  <Icone size={13} weight={ativo ? 'fill' : 'regular'} aria-hidden />
-                                  {c.nome}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
                       </div>
-                    </div>
+                    </label>
+
+                    {/* Categoria só importa para item NOVO (vai ser criado). Fica
+                        fora do <label> do checkbox: são botões próprios e não devem
+                        alternar a inclusão da linha. Alinhados sob a descrição. */}
+                    {novo && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-7">
+                        <span className="text-caption text-fg-subtle">categoria:</span>
+                        {CATEGORIAS_ESTOQUE.map((c) => {
+                          const Icone = iconeCategoria[c.id];
+                          const ativo = linha.categoria === c.id;
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => alterarCategoria(idx, c.id)}
+                              aria-pressed={ativo}
+                              className={`inline-flex min-h-11 items-center gap-1.5 rounded-control border px-3 py-2.5 text-caption font-medium transition-colors duration-150 ease-default ${
+                                ativo
+                                  ? 'border-primary bg-primary/10 text-primary'
+                                  : 'border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg'
+                              }`}
+                            >
+                              <Icone size={20} weight={ativo ? 'fill' : 'regular'} aria-hidden />
+                              {c.nome}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </li>
                 );
               })}
@@ -436,7 +441,7 @@ export default function ImportarNotaPage() {
               type="button"
               onClick={confirmar}
               disabled={selecionadas.length === 0}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:opacity-60 disabled:hover:shadow-sm"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-small font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:opacity-60 disabled:hover:shadow-sm"
             >
               <CheckCircle size={18} weight="bold" aria-hidden />
               {selecionadas.length === 0
@@ -575,7 +580,7 @@ function ResultadoImportacao({
       <div className="mt-6 flex flex-wrap gap-3">
         <Link
           href="/painel/estoque"
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98]"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-small font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98]"
         >
           <Storefront size={18} weight="bold" aria-hidden />
           Ver estoque
@@ -583,7 +588,7 @@ function ResultadoImportacao({
         <button
           type="button"
           onClick={aoNovo}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-border px-5 font-medium text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-border px-5 text-small font-medium text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
         >
           <UploadSimple size={18} weight="bold" aria-hidden />
           Importar outra nota

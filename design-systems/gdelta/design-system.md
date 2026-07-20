@@ -152,6 +152,7 @@ Pareamento **display + body distinto**, todas **web-available via Google Fonts**
 - **Elevação — sombras tintadas com o hue** (não preto puro), profundidade coerente com o aço. `xs · sm · md · lg · xl` + `focus`. No escuro, sombra preta + halo de foco no primário.
 - **Motion — personalidade `tech`:** rápido, funcional, **sem bounce decorativo**. `--ease: cubic-bezier(0.4,0,0.2,1)`. Durações: instant 100 · fast 150 · normal 240 · slow 360ms.
   - **Exceções de propósito (a metáfora do medidor):** o **contador de lucro/margem ao vivo** anima com `--ease-spring` em ~600ms (`--dur-counter`) ao recalcular; o **semáforo pulsa 1×** ao **trocar de faixa** (ex.: cruzar 20%). Nada de scroll-hijacking.
+  - **Exceção documentada — revelação do arco (assinatura):** o **Medidor** (`medidor.tsx`, `medidor-lucro.tsx`, `arco-proporcao.tsx`) revela o arco animando `stroke-dashoffset`, e não `transform/opacity`. É a assinatura literal do "mostrador enchendo" — sem equivalente fiel só com transform. Fica motion-safe e é **desligada** por `prefers-reduced-motion` (o arco aparece no valor final, instantâneo). Esta é a **única** propriedade fora de `transform/opacity` autorizada a animar no DS.
   - `prefers-reduced-motion` **obrigatório**: desliga tudo (binário), inclusive o contador — o número troca instantâneo.
 
 ---

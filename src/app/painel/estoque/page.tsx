@@ -58,7 +58,7 @@ const iconeCategoria: Record<CategoriaEstoque, Icon> = {
  *  swatch do ícone na lista, mantendo os dois sempre coerentes. */
 const toneCategoria: Record<CategoriaEstoque, ChipTone> = {
   peca: 'primary',
-  materia_prima: 'success',
+  materia_prima: 'neutral',
   escritorio: 'neutral',
 };
 
@@ -276,7 +276,7 @@ export default function EstoquePage() {
         <button
           type="submit"
           disabled={salvando}
-          className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:opacity-60 disabled:hover:shadow-sm"
+          className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-small font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:opacity-60 disabled:hover:shadow-sm"
         >
           {!salvando && <Plus size={18} weight="bold" aria-hidden />}
           {salvando ? 'Salvando…' : 'Adicionar item'}
@@ -479,9 +479,7 @@ function MovimentoForm({ item, onPronto }: { item: EstoqueItem; onPronto: () => 
                 onClick={() => setTipo(t.id)}
                 className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-caption font-medium transition-colors duration-150 ease-default ${
                   ativo
-                    ? t.id === 'entrada'
-                      ? 'border-success bg-success-tint text-success'
-                      : 'border-danger bg-danger-tint text-danger'
+                    ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg'
                 }`}
               >
@@ -557,7 +555,7 @@ function MovimentoForm({ item, onPronto }: { item: EstoqueItem; onPronto: () => 
       <button
         type="submit"
         disabled={enviando}
-        className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:opacity-60 disabled:hover:shadow-sm"
+        className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-small font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:opacity-60 disabled:hover:shadow-sm"
       >
         {enviando ? 'Registrando…' : 'Registrar movimento'}
       </button>

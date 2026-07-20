@@ -15,7 +15,7 @@
  * texto do chip já nomeia o status. Sem cor crua e sem emoji — apenas tokens.
  */
 
-import type { Icon } from '@phosphor-icons/react';
+import { CheckCircle, Warning, WarningCircle, type Icon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
 /** Tons do semáforo, cada um mapeado para um par fundo/texto via tokens. */
@@ -39,12 +39,26 @@ const toneClass: Record<Tone, string> = {
   neutral: 'bg-surface-sunken text-fg-muted',
 };
 
+/**
+ * Ícone-padrão dos tons de ESTADO (success/warning/danger). A régua do semáforo
+ * pede SEMPRE ícone+label — nunca cor quase-sozinha. Se quem chama omitir o
+ * ícone num tom de estado, o chip cai neste fallback e continua legível ao
+ * escaneio rápido. `primary`/`neutral` não são estado → sem fallback (o ícone
+ * segue opcional e só aparece se passado).
+ */
+const fallbackIcone: Partial<Record<Tone, Icon>> = {
+  success: CheckCircle,
+  warning: Warning,
+  danger: WarningCircle,
+};
+
 export function StatusChip({ tone, icon: Icone, children }: StatusChipProps) {
+  const IconeFinal = Icone ?? fallbackIcone[tone];
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-caption font-medium ring-1 ring-inset ring-[color-mix(in_oklch,currentColor_15%,transparent)] ${toneClass[tone]}`}
     >
-      {Icone && <Icone size={13} weight="fill" aria-hidden className="shrink-0" />}
+      {IconeFinal && <IconeFinal size={13} weight="fill" aria-hidden className="shrink-0" />}
       {children}
     </span>
   );

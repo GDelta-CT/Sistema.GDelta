@@ -227,7 +227,7 @@ export default function DrePage() {
       <div className="grid gap-6 lg:grid-cols-12">
         {/* ==================== RESUMO (aside sticky) ==================== */}
         <aside className="min-w-0 lg:col-span-4">
-          <div className="space-y-3.5 lg:sticky lg:top-6">
+          <div className="space-y-5 lg:sticky lg:top-6">
             {/* Herói: Resultado líquido — honesto enquanto não fecha. */}
             <article className="relative overflow-hidden rounded-panel border border-border bg-surface-raised p-6 shadow-lg">
               <span
@@ -349,7 +349,7 @@ export default function DrePage() {
               >
                 Derivados de gestão
               </h2>
-              <div className="grid gap-3.5">
+              <div className="grid gap-5">
                 {dre.derivados.map((d) => (
                   <CardDerivado key={d.chave} derivado={d} />
                 ))}

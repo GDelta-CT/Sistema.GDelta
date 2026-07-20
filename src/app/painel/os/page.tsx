@@ -174,6 +174,7 @@ export default function OsComercialPage() {
       <PageHeader
         overline="GDelta · Produção"
         titulo="Ordens de serviço"
+        descricao="Acompanhe a produção e a emissão fiscal das ordens de serviço."
         acao={<VoltarPainel />}
       />
 
@@ -181,7 +182,7 @@ export default function OsComercialPage() {
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-display text-h3 text-fg">OS comerciais</h2>
           {oss.length > 0 && (
-            <span className="inline-flex items-center rounded-pill border border-border bg-surface-sunken px-2.5 py-0.5 font-numeric text-caption font-semibold text-fg-muted">
+            <span className="inline-flex items-center rounded-pill border border-border bg-surface-sunken px-2.5 py-0.5 font-numeric text-caption font-semibold tabular-nums text-fg-muted">
               {oss.length}
             </span>
           )}
@@ -227,16 +228,16 @@ export default function OsComercialPage() {
                   className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
                 >
                   <div className="flex items-center justify-between gap-4">
-                  <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex min-w-0 items-center gap-4">
                     <span
                       aria-hidden
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-border bg-surface-sunken text-primary"
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-border bg-surface-sunken text-primary"
                     >
-                      <ClipboardText size={22} weight="duotone" />
+                      <ClipboardText size={20} weight="duotone" />
                     </span>
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="inline-flex items-center rounded-control border border-border-strong bg-surface-sunken px-2.5 py-1 font-numeric text-small font-semibold tracking-wide text-fg">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center rounded-pill border border-border-strong bg-surface-sunken px-2.5 py-1 font-numeric text-small font-semibold tracking-wide text-fg">
                           OS-{os.numero}
                         </span>
                         <StatusChip tone={chipStatus[os.status]}>

@@ -170,7 +170,7 @@ export default function TintasPage() {
         <button
           type="submit"
           disabled={salvando}
-          className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:opacity-60 disabled:hover:shadow-sm"
+          className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-small font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:opacity-60 disabled:hover:shadow-sm"
         >
           {!salvando && <Plus size={18} weight="bold" aria-hidden />}
           {salvando ? 'Salvando…' : 'Criar fórmula'}
@@ -240,7 +240,7 @@ export default function TintasPage() {
                         </span>
                         <span className="inline-flex items-baseline gap-1">
                           por grama
-                          <span className="font-numeric font-medium text-success">
+                          <span className="font-numeric font-medium text-primary">
                             {f.custo_por_grama === null ? '—' : fmtPorGrama(Number(f.custo_por_grama))}
                           </span>
                         </span>
@@ -360,7 +360,7 @@ function FormulaBases({
       {carregando ? (
         <p className="py-2 text-caption text-fg-subtle">Carregando bases…</p>
       ) : linhas.length === 0 ? (
-        <p className="mb-4 flex items-center gap-2 rounded-control border border-dashed border-border bg-surface px-3.5 py-3 text-caption text-fg-muted">
+        <p className="mb-4 flex items-center gap-2 rounded-control border border-dashed border-border bg-surface px-3 py-3 text-caption text-fg-muted">
           <Drop size={16} weight="duotone" aria-hidden className="shrink-0 text-primary" />
           Esta fórmula ainda não tem bases — adicione a primeira abaixo.
         </p>
@@ -372,10 +372,10 @@ function FormulaBases({
             return (
               <li
                 key={l.id}
-                className="flex items-center gap-3 rounded-control border border-border bg-surface px-3.5 py-2.5 shadow-xs"
+                className="flex items-center gap-3 rounded-control border border-border bg-surface px-3 py-3 shadow-xs"
               >
                 <span
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-success-tint text-success"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-surface-sunken text-fg-muted"
                   aria-hidden
                 >
                   <Drop size={16} weight="fill" />
@@ -400,7 +400,7 @@ function FormulaBases({
                   type="button"
                   onClick={() => excluirLinha(l.id)}
                   aria-label={`Remover ${b ? b.nome : 'base'} da fórmula`}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-border text-fg-subtle transition-colors duration-150 ease-default hover:border-danger/40 hover:bg-danger-tint hover:text-danger"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-border text-fg-subtle transition-colors duration-150 ease-default hover:border-danger/40 hover:bg-danger-tint hover:text-danger"
                 >
                   <Trash size={16} weight="bold" aria-hidden />
                 </button>
@@ -417,7 +417,7 @@ function FormulaBases({
             Base (matéria-prima)
           </label>
           {bases.length === 0 ? (
-            <p className="rounded-control border border-dashed border-border bg-surface px-3 py-2.5 text-caption text-fg-muted">
+            <p className="rounded-control border border-dashed border-border bg-surface px-3 py-2 text-caption text-fg-muted">
               Cadastre bases no Estoque (categoria matéria-prima, em gramas) para usá-las aqui.
             </p>
           ) : (
@@ -457,7 +457,7 @@ function FormulaBases({
         <button
           type="submit"
           disabled={enviando || bases.length === 0}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-4 font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:opacity-60 disabled:hover:shadow-sm"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-4 text-small font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:opacity-60 disabled:hover:shadow-sm"
         >
           {!enviando && <Plus size={16} weight="bold" aria-hidden />}
           {enviando ? 'Adicionando…' : 'Adicionar'}

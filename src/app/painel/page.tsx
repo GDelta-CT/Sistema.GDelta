@@ -214,12 +214,16 @@ export default function PainelPage() {
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-[radial-gradient(ellipse_80%_100%_at_50%_0%,color-mix(in_oklch,var(--primary)_7%,transparent),transparent_75%)]"
       />
 
+      {/* Exceção consciente do hub: este é o "home" do painel, não uma tela de
+          conteúdo. O cabeçalho compõe BrandMark + boas-vindas em vez do
+          PageHeader (overline/título/descrição) usado nas telas internas —
+          mantendo o mesmo tratamento de overline (text-overline, 0.12em). */}
       <header className="mb-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-5">
         <div className="flex items-center gap-3.5">
           {/* Símbolo da marca; o texto "GDelta" ao lado já nomeia → decorativo. */}
           <BrandMark className="h-11" alt="" />
           <div className="min-w-0">
-            <p className="text-overline uppercase tracking-[0.18em] text-fg-subtle">GDelta · Painel</p>
+            <p className="text-overline uppercase tracking-[0.12em] text-fg-subtle">GDelta · Painel</p>
             <h1 className="font-display text-h1 leading-none text-fg">Bem-vindo de volta</h1>
             {email && (
               <p className="mt-1.5 truncate text-small text-fg-muted">
@@ -244,17 +248,17 @@ export default function PainelPage() {
           <section key={dominio} aria-label={dominio}>
             {/* Header de seção discreto: overline + régua. */}
             <div className="mb-3.5 flex items-center gap-3">
-              <h2 className="shrink-0 text-overline uppercase tracking-[0.18em] text-fg-subtle">
+              <h2 className="shrink-0 text-overline uppercase tracking-[0.12em] text-fg-subtle">
                 {dominio}
               </h2>
               <span aria-hidden className="h-px flex-1 bg-border" />
             </div>
-            <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {itens.map(({ href, titulo, desc, Icone }) => (
                 <li key={href}>
                   <Link
                     href={href}
-                    className="group relative flex h-full min-h-11 flex-col gap-3 overflow-hidden rounded-card border border-border bg-surface p-5 shadow-sm transition-[transform,box-shadow,border-color] duration-200 ease-default hover:-translate-y-1 hover:border-primary hover:shadow-lg active:translate-y-0 active:shadow-md"
+                    className="group relative flex h-full min-h-11 flex-col gap-3 overflow-hidden rounded-card border border-border bg-surface p-5 shadow-sm transition-[transform,border-color] duration-200 ease-default hover:-translate-y-1 hover:border-primary hover:shadow-lg active:translate-y-0 active:shadow-md"
                   >
                     {/* Brilho da marca no canto — decorativo, só opacidade. */}
                     <span
@@ -286,14 +290,14 @@ export default function PainelPage() {
       </nav>
 
       <section className="rounded-panel border border-border bg-surface-raised p-6 shadow-lg sm:p-7">
-        <p className="mb-5 text-overline uppercase tracking-[0.18em] text-fg-subtle">Sessão</p>
+        <p className="mb-5 text-overline uppercase tracking-[0.12em] text-fg-subtle">Sessão</p>
 
-        <dl className="grid gap-3.5 sm:grid-cols-2">
-          <div className="rounded-card border border-border bg-surface p-4 shadow-xs">
+        <dl className="grid gap-5 sm:grid-cols-2">
+          <div className="rounded-card border border-border bg-surface p-5 shadow-xs">
             <dt className="text-caption uppercase tracking-wide text-fg-subtle">Logado como</dt>
             <dd className="mt-1.5 break-all text-small text-fg">{email}</dd>
           </div>
-          <div className="rounded-card border border-border bg-surface p-4 shadow-xs">
+          <div className="rounded-card border border-border bg-surface p-5 shadow-xs">
             <dt className="text-caption uppercase tracking-wide text-fg-subtle">Sua oficina</dt>
             <dd className="mt-1.5 break-words text-small font-medium text-fg">
               {oficinaAtual?.nome ?? '—'}
@@ -309,7 +313,7 @@ export default function PainelPage() {
           {erro && (
             <p
               role="alert"
-              className="flex items-center gap-2 rounded-control bg-danger-tint px-3 py-2.5 text-small text-danger"
+              className="flex items-center gap-2 rounded-card border border-danger/30 bg-danger-tint px-4 py-3 text-small text-danger"
             >
               <WarningCircle size={18} weight="fill" className="shrink-0" aria-hidden />
               {erro}
@@ -328,7 +332,7 @@ export default function PainelPage() {
               {oficinas.map((o) => (
                 <li
                   key={o.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border bg-surface px-3.5 py-3 shadow-xs transition-colors duration-150 ease-default hover:border-border-strong"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-surface px-4 py-3 shadow-xs transition-colors duration-150 ease-default hover:border-border-strong"
                 >
                   <span className="flex items-center gap-2 text-small font-medium text-fg">
                     <Buildings size={16} weight="duotone" className="shrink-0 text-primary" aria-hidden />

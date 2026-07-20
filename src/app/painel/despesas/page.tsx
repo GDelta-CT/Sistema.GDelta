@@ -90,7 +90,7 @@ function LegendaSegmento({
         <Icone size={14} weight="duotone" aria-hidden className="shrink-0 text-fg-subtle" />
         {rotulo}
       </p>
-      <p className="mt-1.5 font-numeric text-h3 font-semibold leading-none tabular-nums text-fg">
+      <p className="mt-1.5 font-numeric text-body-lg font-semibold leading-none tabular-nums text-fg">
         {fmtMoeda(valor)}
       </p>
       <p className="mt-1.5 font-numeric text-caption tabular-nums text-fg-subtle">
@@ -244,20 +244,20 @@ export default function DespesasPage() {
           type="button"
           onClick={() => { setAberto((v) => !v); setAvisoDespesa(null); }}
           aria-expanded={aberto}
-          className="flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-surface-sunken/50"
+          className="flex w-full items-center gap-3 px-6 py-4 text-left transition-colors hover:bg-surface-sunken/50"
         >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
-            <Plus size={20} weight="bold" aria-hidden />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+            <Plus size={22} weight="bold" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-display text-body font-semibold text-fg">Lançar despesa</span>
             <span className="block text-caption text-fg-subtle">Aluguel, energia, material, marketing — o gasto entra na DRE na hora.</span>
           </span>
-          <span className="font-numeric text-small text-primary">{aberto ? 'Fechar' : 'Abrir'}</span>
+          <span className="text-small font-medium text-primary">{aberto ? 'Fechar' : 'Abrir'}</span>
         </button>
 
         {aberto && (
-          <div className="space-y-3 border-t border-border px-5 py-4">
+          <div className="space-y-3 border-t border-border p-6">
             <div className="flex flex-col gap-3 sm:flex-row">
               <input
                 value={fDescricao}
@@ -291,7 +291,7 @@ export default function DespesasPage() {
                   type="button"
                   onClick={() => { setFTipo(t); if (t === 'variavel') setFRecorrente(false); }}
                   aria-pressed={fTipo === t}
-                  className={`rounded-pill border px-3 py-1 text-caption font-medium transition-colors ${
+                  className={`inline-flex min-h-11 items-center rounded-control border px-3 text-caption font-medium transition-colors ${
                     fTipo === t ? 'border-primary bg-primary/10 text-primary' : 'border-border text-fg-muted hover:border-border-strong'
                   }`}
                 >
@@ -299,7 +299,7 @@ export default function DespesasPage() {
                 </button>
               ))}
               {fTipo === 'fixa' && (
-                <label className="ml-1 inline-flex items-center gap-1.5 text-caption text-fg-muted">
+                <label className="ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-caption text-fg-muted">
                   <input type="checkbox" checked={fRecorrente} onChange={(e) => setFRecorrente(e.target.checked)} className="accent-primary" />
                   repete todo mês
                 </label>
@@ -315,7 +315,7 @@ export default function DespesasPage() {
                   type="button"
                   onClick={() => setFCategoria(fCategoria === c ? '' : c)}
                   aria-pressed={fCategoria === c}
-                  className={`rounded-pill border px-2.5 py-0.5 text-caption transition-colors ${
+                  className={`inline-flex min-h-11 items-center rounded-control border px-2.5 text-caption transition-colors ${
                     fCategoria === c ? 'border-primary bg-primary/10 text-primary' : 'border-border text-fg-muted hover:border-border-strong'
                   }`}
                 >
@@ -327,7 +327,7 @@ export default function DespesasPage() {
                 onChange={(e) => setFCategoria(e.target.value)}
                 placeholder="outra…"
                 aria-label="Categoria personalizada"
-                className="w-24 rounded-control border border-border bg-surface px-2.5 py-1 text-caption text-fg outline-none focus:border-primary"
+                className="min-h-11 w-24 rounded-control border border-border bg-surface px-2.5 text-caption text-fg outline-none focus:border-primary"
               />
             </div>
 
@@ -385,7 +385,7 @@ export default function DespesasPage() {
               }
               className="max-w-[10rem]"
             >
-              <span className="font-numeric text-h3 font-semibold leading-none tabular-nums text-fg">
+              <span className="font-numeric text-h2 font-semibold leading-none tabular-nums text-fg">
                 {pctFixa === null ? '—' : fmtPct(pctFixa)}
               </span>
             </ArcoProporcao>
@@ -422,9 +422,9 @@ export default function DespesasPage() {
             {qtdTotal === 1 ? 'despesa lançada' : 'despesas lançadas'}
           </span>
         </span>
-        <span className="text-small text-fg-muted">
-          Total de despesas:{' '}
-          <span className="font-numeric font-semibold tabular-nums text-fg">
+        <span className="inline-flex items-baseline gap-2 text-small text-fg-muted">
+          Total de despesas:
+          <span className="font-numeric text-h3 font-semibold tabular-nums text-fg">
             {fmtMoeda(totalGeral)}
           </span>
         </span>

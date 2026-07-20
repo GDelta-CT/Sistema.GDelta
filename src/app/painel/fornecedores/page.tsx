@@ -106,9 +106,9 @@ function CardFornecedor({ grupo }: { grupo: GrupoFornecedor }) {
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface-sunken/60 px-4 py-3 sm:px-5">
         <span
           aria-hidden
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary/10 text-primary"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-primary/10 text-primary"
         >
-          <Storefront size={18} weight="duotone" />
+          <Storefront size={22} weight="duotone" />
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-small font-semibold text-fg">{grupo.nome}</h3>
@@ -176,9 +176,9 @@ function CardResumo({
         <span className="text-overline uppercase tracking-[0.12em] text-fg-subtle">{rotulo}</span>
         <span
           aria-hidden
-          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill ${medalhao}`}
+          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control ${medalhao}`}
         >
-          <Icone size={18} weight="duotone" />
+          <Icone size={22} weight="duotone" />
         </span>
       </div>
       <div className="mt-3 flex items-end justify-between gap-4">
@@ -240,7 +240,7 @@ export default function FornecedoresPage() {
       ) : (
         <>
           {/* Resumo: a pagar em aberto · vencidas. */}
-          <section className="mb-6 grid gap-3.5 sm:grid-cols-2">
+          <section className="mb-6 grid gap-4 sm:grid-cols-2">
             <CardResumo
               rotulo="A pagar em aberto"
               ajuda={
@@ -335,7 +335,7 @@ export default function FornecedoresPage() {
       <p className="mt-8 text-caption leading-relaxed text-fg-subtle">
         Os títulos vêm do cadastro de fornecedores e das contas a pagar. Um título em aberto com
         vencimento anterior a hoje é marcado como{' '}
-        <span className="text-danger">vencido</span>. Enquanto não houver lançamentos, a tela mostra{' '}
+        <span className="font-medium text-fg">vencido</span>. Enquanto não houver lançamentos, a tela mostra{' '}
         <span className="text-fg-muted">aguardando dados</span> — então preenche sozinha, sem mudar
         nada aqui.
       </p>

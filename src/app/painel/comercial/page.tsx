@@ -197,7 +197,7 @@ function CardMetrica({
         <h2 className="text-small font-medium leading-snug text-fg">{titulo}</h2>
       </div>
 
-      <p className="mt-4 font-numeric text-metric leading-none tracking-tight tabular-nums text-fg">
+      <p className="mt-4 font-numeric text-h3 font-semibold tabular-nums text-fg">
         {valor}
       </p>
 
@@ -232,8 +232,8 @@ function LinhaFunil({
   };
 
   return (
-    /* Microinteração de hover: a linha ganha fundo sutil e a barra "acorda"
-       (engrossa, motion-safe) — nada de informação só-no-hover (acessível). */
+    /* Microinteração de hover: a linha ganha fundo sutil (nada de informação
+       só-no-hover — acessível). */
     <div className="group -mx-2 flex flex-col gap-2 rounded-control px-2 py-3 transition-colors duration-150 ease-default hover:bg-surface-sunken/60">
       <div className="flex items-center justify-between gap-3">
         <StatusChip tone={ap.tone}>{ROTULO_STATUS_FUNIL[etapa.status]}</StatusChip>
@@ -249,7 +249,7 @@ function LinhaFunil({
           </span>
         </div>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-pill bg-surface-sunken motion-safe:transition-[height] motion-safe:duration-200 motion-safe:ease-default group-hover:h-2.5">
+      <div className="h-1.5 overflow-hidden rounded-pill bg-surface-sunken">
         <div
           className={`h-full origin-left rounded-pill transition-transform duration-500 ease-default ${fill[ap.tone]}`}
           style={{ transform: `scaleX(${largura / 100})` }}
@@ -367,7 +367,7 @@ export default function ComercialPage() {
       </div>
 
       {/* Métricas-herói: o MEDIDOR de conversão (assinatura GDelta) + ticket médio. */}
-      <div className="grid gap-3.5 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <CardConversao pipeline={pipeline} />
         <CardMetrica
           titulo="Ticket médio"
@@ -407,7 +407,7 @@ export default function ComercialPage() {
             Vincule um cliente aos orçamentos para ver a divisão entre seguradora e particular.
           </div>
         ) : (
-          <div className="grid gap-3.5 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             {pipeline.canais.map((recorte) => (
               <CardCanal key={recorte.canal} recorte={recorte} />
             ))}

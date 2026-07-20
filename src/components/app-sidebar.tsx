@@ -79,8 +79,9 @@ function ItemLink({ item, ativo }: { item: ItemNav; ativo: boolean }) {
   return (
     <Link
       href={item.href}
+      data-control
       aria-current={ativo ? 'page' : undefined}
-      className={`group relative flex min-h-10 items-center gap-2.5 rounded-control px-3 py-2 text-small font-medium transition-colors duration-150 ease-default ${
+      className={`group relative flex min-h-11 items-center gap-2.5 rounded-control px-3 py-2 text-small font-medium transition-colors duration-150 ease-default ${
         ativo
           ? 'bg-primary/10 text-primary'
           : 'text-fg-muted hover:bg-surface-sunken hover:text-fg'
@@ -122,16 +123,16 @@ export function AppSidebar() {
         <BrandMark className="h-8" alt="" />
         <span className="min-w-0">
           <span className="block font-display text-body-lg font-bold leading-none text-fg">GDelta</span>
-          <span className="block text-overline uppercase tracking-[0.18em] text-fg-subtle">Sistema</span>
+          <span className="block text-overline uppercase tracking-[0.12em] text-fg-subtle">Sistema</span>
         </span>
       </Link>
 
-      <nav className="flex-1 space-y-5 px-2.5 py-4">
+      <nav className="flex-1 space-y-5 px-2 py-4">
         <ItemLink item={{ href: '/painel', rotulo: 'Início', Icone: House }} ativo={inicioAtivo} />
 
         {GRUPOS.map((g) => (
           <div key={g.rotulo}>
-            <p className="mb-1.5 px-3 text-overline uppercase tracking-[0.18em] text-fg-subtle">
+            <p className="mb-1.5 px-3 text-overline uppercase tracking-[0.12em] text-fg-subtle">
               {g.rotulo}
             </p>
             <ul className="space-y-0.5">
@@ -146,10 +147,10 @@ export function AppSidebar() {
       </nav>
 
       {/* Rodapé — saída limpa. */}
-      <div className="border-t border-border p-2.5">
+      <div className="border-t border-border p-2">
         <button
           onClick={() => void sairSessao(router)}
-          className="flex w-full min-h-10 items-center gap-2.5 rounded-control px-3 py-2 text-small font-medium text-fg-muted transition-colors duration-150 ease-default hover:bg-surface-sunken hover:text-fg"
+          className="flex w-full min-h-11 items-center gap-2.5 rounded-control px-3 py-2 text-small font-medium text-fg-muted transition-colors duration-150 ease-default hover:bg-surface-sunken hover:text-fg"
         >
           <SignOut size={19} weight="duotone" aria-hidden className="text-fg-subtle" />
           Sair

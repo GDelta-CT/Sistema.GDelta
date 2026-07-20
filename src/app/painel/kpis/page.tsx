@@ -117,7 +117,7 @@ function CardKpi({ kpi }: { kpi: KpiResultado }) {
       {/* Trilho de acento: no hover ele "acende" um pouco mais alto. */}
       <span
         aria-hidden
-        className={`absolute inset-x-0 top-0 h-0.5 transition-[height] duration-200 ease-default motion-safe:group-hover:h-1 ${ACENTO_STATUS[kpi.status]}`}
+        className={`absolute inset-x-0 top-0 h-1 origin-top scale-y-50 transition-transform duration-200 ease-default motion-safe:group-hover:scale-y-100 ${ACENTO_STATUS[kpi.status]}`}
       />
 
       <div className="flex items-start justify-between gap-3">
@@ -144,7 +144,7 @@ function CardKpi({ kpi }: { kpi: KpiResultado }) {
           fracao={progresso / 100}
           traco={aguardando ? 'var(--border-strong)' : TRACO_STATUS[kpi.status]}
           ariaLabel={`${meta.nome}: ${aguardando ? 'aguardando dados' : `${progresso}% da meta`}`}
-          className="max-w-[6.5rem] shrink-0 origin-bottom transition-transform duration-200 ease-default motion-safe:group-hover:scale-105"
+          className="max-w-[7rem] shrink-0 origin-bottom transition-transform duration-200 ease-default motion-safe:group-hover:scale-105"
         >
           <span
             className={`font-numeric text-body font-semibold tabular-nums ${
@@ -235,7 +235,7 @@ export default function KpisPage() {
       {/* Grid dos 9 KPIs (sempre completo, renderiza com banco vazio/sem token).
           Entrada em cascata: cada card sobe/aparece com um pequeno atraso
           incremental — só transição CSS, anulada por prefers-reduced-motion. */}
-      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {lista.map((kpi, i) => (
           <div
             key={kpi.chave}

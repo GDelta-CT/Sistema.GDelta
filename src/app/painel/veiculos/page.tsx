@@ -208,7 +208,7 @@ export default function VeiculosPage() {
 
       <form
         onSubmit={adicionar}
-        className="mb-10 space-y-5 rounded-panel border border-border bg-surface-raised p-5 shadow-sm sm:p-6"
+        className="mb-10 space-y-5 rounded-card border border-border bg-surface p-5 shadow-sm sm:p-6"
       >
         <p className="text-overline uppercase tracking-[0.12em] text-fg-subtle">Novo veículo</p>
 
@@ -400,7 +400,7 @@ export default function VeiculosPage() {
         <button
           type="submit"
           disabled={salvando}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-control bg-primary px-5 text-small font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:shadow-sm"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-small font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:shadow-sm"
         >
           <Car size={18} weight="bold" aria-hidden />
           {salvando ? 'Salvando…' : 'Adicionar veículo'}
@@ -437,7 +437,7 @@ export default function VeiculosPage() {
                 key={v.id}
                 className="flex items-center justify-between gap-4 rounded-card border border-border bg-surface p-4 shadow-xs transition-colors duration-150 ease-default hover:border-border-strong"
               >
-                <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex min-w-0 items-center gap-4">
                   <span
                     aria-hidden
                     className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-border bg-surface-sunken text-primary"

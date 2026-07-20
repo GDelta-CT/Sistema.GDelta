@@ -54,7 +54,7 @@ export default function LoginPage() {
 
       <form
         onSubmit={entrar}
-        className="relative w-full max-w-sm space-y-7 overflow-hidden rounded-lg border border-border bg-surface-raised p-8 shadow-xl sm:p-9"
+        className="relative w-full max-w-sm space-y-6 overflow-hidden rounded-panel border border-border bg-surface-raised p-6 shadow-xl sm:p-8"
       >
         {/* Fio de luz superior — sutil acabamento de marca (decorativo). */}
         <div

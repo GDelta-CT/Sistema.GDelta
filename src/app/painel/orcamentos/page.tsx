@@ -35,7 +35,7 @@ type Estado = 'carregando' | 'pronto';
 type Linha = { tipo: TipoItem; descricao: string; quantidade: number; custo_unitario: number; venda_unitaria: number };
 
 const inp =
-  'w-full rounded-control border border-border bg-surface px-3 py-2 text-small text-fg outline-none transition-colors focus:border-primary disabled:cursor-not-allowed disabled:opacity-60';
+  'min-h-11 w-full rounded-control border border-border bg-surface px-3 py-2 text-small text-fg outline-none transition-colors focus:border-primary disabled:cursor-not-allowed disabled:opacity-60';
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const linhaVazia = (): Linha => ({ tipo: 'peca', descricao: '', quantidade: 1, custo_unitario: 0, venda_unitaria: 0 });
 
@@ -568,7 +568,7 @@ export default function OrcamentosPage() {
 
             <section className="flex items-center justify-between rounded-card border border-border bg-surface p-5 shadow-sm">
               <label htmlFor="desconto" className="text-small text-fg-muted">Desconto (R$)</label>
-              <input id="desconto" type="number" min="0" step="0.01" value={desconto} onChange={(e) => setDesconto(Number(e.target.value) || 0)} className="w-36 rounded-control border border-border bg-surface px-3 py-2 text-right font-numeric text-fg outline-none focus:border-primary" />
+              <input id="desconto" type="number" min="0" step="0.01" value={desconto} onChange={(e) => setDesconto(Number(e.target.value) || 0)} className="min-h-11 w-36 rounded-control border border-border bg-surface px-3 py-2 text-right font-numeric text-small text-fg outline-none transition-colors focus:border-primary" />
             </section>
           </div>
 
@@ -630,7 +630,7 @@ export default function OrcamentosPage() {
                 <div className="flex flex-wrap items-end gap-2">
                   <label htmlFor="margem-minima" className="min-w-0 flex-1 text-caption text-fg-muted">
                     Piso mínimo da oficina
-                    <span className="mt-1 flex h-10 items-center rounded-control border border-border bg-surface px-3 focus-within:border-primary">
+                    <span className="mt-1 flex min-h-11 items-center rounded-control border border-border bg-surface px-3 focus-within:border-primary">
                       <input
                         id="margem-minima"
                         type="number"
@@ -648,7 +648,7 @@ export default function OrcamentosPage() {
                     type="button"
                     onClick={salvarPisoMargem}
                     disabled={salvandoPiso || margemMinimaRascunho === margemMinimaPct}
-                    className="h-10 rounded-control border border-border px-3 text-caption font-semibold text-primary transition-[border-color,background-color] hover:border-primary/40 hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-11 rounded-control border border-border px-3 text-caption font-semibold text-primary transition-[border-color,background-color] hover:border-primary/40 hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {salvandoPiso ? 'Salvando…' : 'Salvar piso'}
                   </button>
@@ -679,7 +679,7 @@ export default function OrcamentosPage() {
               <button
                 type="submit"
                 disabled={salvando}
-                className="mt-5 h-12 w-full rounded-control bg-primary font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.99] disabled:opacity-60 disabled:active:scale-100"
+                className="mt-5 min-h-11 w-full rounded-control bg-primary text-small font-semibold text-on-primary shadow-sm transition-[background-color,box-shadow,transform] duration-150 ease-default hover:bg-primary-hover hover:shadow-md active:scale-[0.99] disabled:opacity-60 disabled:active:scale-100"
               >
                 {salvando ? 'Salvando…' : 'Salvar orçamento'}
               </button>
@@ -711,7 +711,9 @@ export default function OrcamentosPage() {
               const venda = o.itens.reduce((a, x) => a + Number(x.total_venda), 0) - Number(o.desconto);
               const margem = o.itens.reduce((a, x) => a + Number(x.margem), 0) - Number(o.desconto);
               const pct = venda > 0 ? (margem / venda) * 100 : 0;
-              const c = pct < 0 ? 'text-danger' : pct < 20 ? 'text-warning' : 'text-success';
+              // Semáforo de margem da linha: rótulo + tom da fonte única (statusMargem)
+              // num StatusChip (ícone+label) — a cor nunca é o único portador.
+              const m = statusMargem(pct);
               const aprovado = o.status === 'aprovado';
               const statusOrc = statusOrcamento(o.status);
               const os = osPorOrcamento[o.id];
@@ -744,7 +746,10 @@ export default function OrcamentosPage() {
                     <div className="flex shrink-0 items-center gap-3">
                       <div className="text-right">
                         <p className="font-numeric text-body-lg text-fg">{fmt(venda)}</p>
-                        <p className={`font-numeric text-caption ${c}`}>margem {pct.toFixed(1)}%</p>
+                        <div className="mt-0.5 flex items-center justify-end gap-1.5">
+                          <span className="font-numeric text-caption text-fg-muted">margem {pct.toFixed(1)}%</span>
+                          <StatusChip tone={m.tone}>{m.label}</StatusChip>
+                        </div>
                       </div>
                       {/* Aprovar transforma a proposta em contrato (cria a OS comercial);
                           Recusar encerra a proposta sem virar contrato (decisão 6). */}

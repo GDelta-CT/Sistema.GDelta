@@ -167,10 +167,11 @@ function LinhaSemana({ s, indice }: { s: SemanaFluxo; indice: number }) {
       <div className="flex items-baseline justify-between sm:block sm:text-right">
         <span className="text-caption text-fg-subtle sm:hidden">Acumulado</span>
         <span
-          className={`font-numeric text-small font-semibold tabular-nums ${
+          className={`inline-flex items-center gap-1 font-numeric text-small font-semibold tabular-nums ${
             s.negativa ? 'text-danger' : 'text-fg'
           }`}
         >
+          {s.negativa && <TrendDown size={12} weight="bold" aria-hidden className="shrink-0" />}
           {fmtMoedaSinal(s.acumulado)}
         </span>
       </div>
@@ -212,7 +213,7 @@ function SeletorJanela({
               role="radio"
               aria-checked={ativo}
               onClick={() => aoTrocar(s)}
-              className={`min-h-11 rounded-control px-3.5 py-1.5 text-small font-medium tabular-nums transition-colors duration-150 ease-default ${
+              className={`min-h-11 rounded-control px-4 py-1.5 text-small font-medium tabular-nums transition-colors duration-150 ease-default ${
                 ativo
                   ? 'bg-primary/10 text-primary shadow-xs'
                   : 'text-fg-muted hover:text-fg'
@@ -360,7 +361,7 @@ export default function FluxoPage() {
       ) : (
         <>
           {/* Números-herói: líquido projetado da janela + alerta de virada. */}
-          <section className="mb-6 grid gap-3.5 sm:grid-cols-2">
+          <section className="mb-6 grid gap-5 sm:grid-cols-2">
             <CardHeroi
               titulo={`Líquido projetado · ${diasJanela} dias`}
               valor={temMovimento ? fmtMoedaSinal(liquidoProjetado) : '—'}
@@ -428,7 +429,7 @@ export default function FluxoPage() {
               </div>
               {semanaAlerta ? (
                 <>
-                  <p className="mt-3 font-numeric text-metric leading-none tracking-tight tabular-nums text-danger">
+                  <p className="mt-3 font-numeric text-h1 leading-none tracking-tight tabular-nums text-danger">
                     {rotuloPeriodo(semanaAlerta)}
                   </p>
                   <p className="mt-3 text-caption leading-relaxed text-fg-subtle">

@@ -51,14 +51,15 @@ export default function NotasFiscaisPage() {
   }, [router, carregar]);
 
   if (estado === 'carregando') {
-    return <PainelSkeleton maxWidth="max-w-3xl" />;
+    return <PainelSkeleton maxWidth="max-w-4xl" />;
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
       <PageHeader
         overline="GDelta · Fiscal"
         titulo="Notas fiscais"
+        descricao="NFS-e e NF-e emitidas a partir das OS, com número, valor e status de autorização."
         acao={<VoltarPainel />}
       />
 
@@ -66,7 +67,7 @@ export default function NotasFiscaisPage() {
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-display text-h3 text-fg">Notas emitidas</h2>
           {notas.length > 0 && (
-            <span className="inline-flex items-center rounded-pill border border-border bg-surface-sunken px-2.5 py-0.5 font-numeric text-caption font-semibold text-fg-muted">
+            <span className="inline-flex items-center rounded-control border border-border bg-surface-sunken px-2.5 py-0.5 font-numeric text-caption font-semibold text-fg-muted">
               {notas.length}
             </span>
           )}
@@ -103,9 +104,9 @@ export default function NotasFiscaisPage() {
               return (
                 <li
                   key={nota.id}
-                  className="flex items-center justify-between gap-4 rounded-card border border-border bg-surface p-4 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
+                  className="flex items-center justify-between gap-4 rounded-card border border-border bg-surface p-5 shadow-xs transition-[border-color] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
                 >
-                  <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span
                       aria-hidden
                       className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-border bg-surface-sunken text-primary"
@@ -113,7 +114,7 @@ export default function NotasFiscaisPage() {
                       <FileText size={22} weight="duotone" />
                     </span>
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center rounded-control border border-border-strong bg-surface-sunken px-2.5 py-1 text-small font-semibold tracking-wide text-fg">
                           {nomeTipo[nota.tipo]}
                         </span>
@@ -132,7 +133,7 @@ export default function NotasFiscaisPage() {
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-overline uppercase tracking-[0.12em] text-fg-subtle">Valor</p>
-                    <p className="font-numeric text-body-lg text-fg">{fmt(Number(nota.valor))}</p>
+                    <p className="font-numeric text-small font-semibold tabular-nums text-fg">{fmt(Number(nota.valor))}</p>
                   </div>
                 </li>
               );

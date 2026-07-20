@@ -7,6 +7,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   WarningOctagon,
+  CheckCircle,
+  Warning,
   type Icon,
 } from '@phosphor-icons/react';
 import { guardarSessao } from '@/lib/demo/session';
@@ -14,7 +16,9 @@ import { PainelSkeleton } from '@/components/skeleton';
 import { PageHeader } from '@/components/ui/page-header';
 import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { EmptyState } from '@/components/ui/empty-state';
+import { StatusChip } from '@/components/ui/status-chip';
 import { Medidor } from '@/components/ui/medidor';
+import type { ChipTone } from '@/lib/status';
 import {
   carregarAging,
   ROTULO_FAIXA,
@@ -62,25 +66,43 @@ const PONTO_SEVERIDADE: Record<SeveridadeFaixa, string> = {
   perigo: 'bg-danger-bg',
 };
 
+/**
+ * Semáforo de SEVERIDADE como chip (ícone + rótulo) — para a saúde da faixa
+ * NUNCA depender só da cor (régua do semáforo). O rótulo diz a severidade, não
+ * a idade (que já vem em ROTULO_FAIXA); tom e ícone só via tokens.
+ */
+const CHIP_SEVERIDADE: Record<SeveridadeFaixa, { tone: ChipTone; icon: Icon; label: string }> = {
+  saudavel: { tone: 'success', icon: CheckCircle, label: 'Saudável' },
+  atencao: { tone: 'warning', icon: Warning, label: 'Atenção' },
+  alerta: { tone: 'warning', icon: Warning, label: 'Alerta' },
+  perigo: { tone: 'danger', icon: WarningOctagon, label: 'Perigo' },
+};
+
 /* ─────────────────────────── Linha de uma faixa ──────────────────────────── */
 
 function LinhaFaixa({ faixa }: { faixa: FaixaResultado }) {
   const sev = SEVERIDADE_FAIXA[faixa.faixa];
+  const chip = CHIP_SEVERIDADE[sev];
   const pct = faixa.pctDoLado ?? 0;
   const temValor = faixa.total > 0;
 
   return (
     <div className="px-4 py-3 sm:px-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="inline-flex items-center gap-2 text-small text-fg">
+      <div className="flex items-center justify-between gap-3">
+        <span className="inline-flex flex-wrap items-center gap-2 text-small text-fg">
           <span
             aria-hidden
             className={`h-2 w-2 shrink-0 rounded-pill ${temValor ? PONTO_SEVERIDADE[sev] : 'bg-border-strong'}`}
           />
           {ROTULO_FAIXA[faixa.faixa]}
+          {temValor && (
+            <StatusChip tone={chip.tone} icon={chip.icon}>
+              {chip.label}
+            </StatusChip>
+          )}
         </span>
         <span
-          className={`font-numeric text-small font-semibold tabular-nums ${
+          className={`shrink-0 font-numeric text-small font-semibold tabular-nums ${
             temValor ? TEXTO_SEVERIDADE[sev] : 'text-fg-subtle'
           }`}
         >
@@ -159,7 +181,7 @@ function SecaoLado({ lado }: { lado: LadoResultado }) {
             o instrumento do Aging: quanto do lado já passou do prazo. */}
         <div className="mt-3 flex items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="font-numeric text-h1 leading-none tabular-nums text-fg">
+            <p className="font-numeric text-metric leading-none tracking-tight tabular-nums text-fg">
               {fmtMoeda(lado.total)}
             </p>
 
@@ -200,7 +222,7 @@ function SecaoLado({ lado }: { lado: LadoResultado }) {
                   ? `${ROTULO_LADO[lado.lado]}: sem títulos em aberto`
                   : `${ROTULO_LADO[lado.lado]}: ${fmtPct(pctVencido)} do total já vencido`
               }
-              className="max-w-[6.5rem]"
+              className="max-w-[7rem]"
             >
               <span
                 className={`font-numeric text-body font-semibold tabular-nums ${textoRisco}`}
@@ -271,12 +293,12 @@ export default function AgingPage() {
         <>
           {/* Resumo: saldo líquido em aberto + nº de títulos no cálculo. */}
           <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-card border border-border bg-surface-raised px-5 py-4 shadow-sm">
-            <span className="inline-flex items-baseline gap-2">
+            <span className="inline-flex items-center gap-2">
               <CalendarBlank
                 size={18}
                 weight="duotone"
                 aria-hidden
-                className="translate-y-0.5 text-primary"
+                className="text-primary"
               />
               <span className="text-small text-fg-muted">
                 Saldo líquido em aberto{' '}
@@ -296,7 +318,7 @@ export default function AgingPage() {
           </div>
 
           {/* Os dois lados: A receber × A pagar. */}
-          <div className="grid gap-3.5 md:grid-cols-2">
+          <div className="grid gap-5 md:grid-cols-2">
             <SecaoLado lado={receber} />
             <SecaoLado lado={pagar} />
           </div>

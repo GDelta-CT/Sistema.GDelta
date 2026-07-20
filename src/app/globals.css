@@ -260,8 +260,11 @@ h1, h2, h3, .font-display {
   border-radius: var(--radius-control);
 }
 
-/* Alvos de toque >= 44px em controles interativos (público usa celular) */
-:where(button, a[role="button"], input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+/* Alvos de toque >= 44px em controles interativos (público usa celular).
+   `[data-control]` estende a rede para link-ações de navegação (<a href> sem
+   role, como os itens da sidebar), garantindo o piso de 44px sem afetar links
+   inline de texto no corpo. */
+:where(button, a[role="button"], [data-control], input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
   min-height: var(--min-touch);
 }
 
