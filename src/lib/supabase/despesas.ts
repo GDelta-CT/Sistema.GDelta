@@ -307,3 +307,52 @@ export async function carregarDespesas(): Promise<ResumoDespesas> {
   if (rows.length === 0) return resumoVazio(false);
   return montarResumo(rows.map(normalizar));
 }
+
+/* ───────────────────────────── Lançamento ────────────────────────────── */
+
+export type DespesaInput = {
+  descricao: string;
+  valor: number;
+  tipo: TipoDespesa;
+  categoria?: string | null;
+  /** Competência YYYY-MM-DD; sem valor = hoje (o banco tem default current_date). */
+  data_competencia?: string | null;
+  recorrente?: boolean;
+  periodicidade?: PeriodicidadeDespesa | null;
+};
+
+/**
+ * Lança uma despesa. O oficina_id NÃO é enviado — o trigger do banco carimba a
+ * oficina do JWT (sem digitação dupla). O CHECK do banco amarra recorrência:
+ * recorrente exige periodicidade; pontual exige periodicidade nula — aqui já
+ * normalizamos o par para o insert nunca violar a constraint.
+ */
+export async function criarDespesa(
+  input: DespesaInput
+): Promise<{ status: 'success' } | { status: 'error'; message: string }> {
+  const descricao = input.descricao.trim();
+  if (!descricao) return { status: 'error', message: 'Descreva a despesa (ex.: aluguel, energia).' };
+  if (!Number.isFinite(input.valor) || input.valor <= 0)
+    return { status: 'error', message: 'Informe o valor da despesa.' };
+  if (DEMO) return { status: 'error', message: 'Modo demonstração: dados fictícios não são salvos.' };
+  const recorrente = input.recorrente === true;
+  try {
+    const { error } = (await withTimeout(
+      getSupabase()
+        .from('despesas')
+        .insert({
+          descricao,
+          valor: input.valor,
+          tipo: input.tipo,
+          categoria: input.categoria?.trim() || null,
+          data_competencia: input.data_competencia || undefined,
+          recorrente,
+          periodicidade: recorrente ? (input.periodicidade ?? 'mensal') : null,
+        })
+    )) as { error: { message: string } | null };
+    if (error) return { status: 'error', message: error.message };
+    return { status: 'success' };
+  } catch (e) {
+    return { status: 'error', message: e instanceof Error ? e.message : 'Erro desconhecido.' };
+  }
+}

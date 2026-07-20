@@ -19,14 +19,21 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ArcoProporcao } from '@/components/ui/arco-proporcao';
+import { DEMO } from '@/lib/demo/mode';
 import {
   carregarDespesas,
+  criarDespesa,
   ROTULO_TIPO,
   ROTULO_PERIODICIDADE,
   type ResumoDespesas,
   type Despesa,
   type GrupoCategoria,
+  type TipoDespesa,
 } from '@/lib/supabase/despesas';
+import { Plus } from '@phosphor-icons/react';
+
+/** Categorias comuns — clique preenche (menos digitação). */
+const CATEGORIAS_RAPIDAS = ['Aluguel', 'Energia', 'Água', 'Material', 'Marketing', 'Salário', 'Contador', 'Internet'];
 
 type Estado = 'carregando' | 'pronto';
 
@@ -177,6 +184,43 @@ export default function DespesasPage() {
     guardarSessao(router, () => carregar());
   }, [router, carregar]);
 
+  // Formulário "Lançar despesa" — o que faltava: a tela só mostrava, não deixava
+  // lançar. Menos digitação: categoria por chips, competência = hoje (default do
+  // banco), tipo padrão "variável".
+  const [aberto, setAberto] = useState(false);
+  const [fDescricao, setFDescricao] = useState('');
+  const [fValor, setFValor] = useState('');
+  const [fTipo, setFTipo] = useState<TipoDespesa>('variavel');
+  const [fCategoria, setFCategoria] = useState('');
+  const [fRecorrente, setFRecorrente] = useState(false);
+  const [salvandoDespesa, setSalvandoDespesa] = useState(false);
+  const [avisoDespesa, setAvisoDespesa] = useState<{ tom: 'erro' | 'info'; texto: string } | null>(null);
+
+  async function lancarDespesa() {
+    if (salvandoDespesa) return;
+    setSalvandoDespesa(true);
+    setAvisoDespesa(null);
+    const r = await criarDespesa({
+      descricao: fDescricao,
+      valor: Number(fValor.replace(',', '.')) || 0,
+      tipo: fTipo,
+      categoria: fCategoria || null,
+      recorrente: fRecorrente,
+      periodicidade: fRecorrente ? 'mensal' : null,
+    });
+    setSalvandoDespesa(false);
+    if (r.status === 'success') {
+      setFDescricao('');
+      setFValor('');
+      setFCategoria('');
+      setFRecorrente(false);
+      setAberto(false);
+      await carregar();
+    } else {
+      setAvisoDespesa({ tom: DEMO ? 'info' : 'erro', texto: r.message });
+    }
+  }
+
   if (estado === 'carregando' || !resumo) {
     return <PainelSkeleton maxWidth="max-w-4xl" />;
   }
@@ -193,6 +237,122 @@ export default function DespesasPage() {
         descricao="Os gastos operacionais da oficina por competência — fixas (aluguel, software) e variáveis (caixa), agrupadas por categoria. É o que alimenta a linha de Despesas Operacionais da DRE."
         acao={<VoltarPainel />}
       />
+
+      {/* LANÇAR DESPESA — a ação principal da tela (era o que faltava: só mostrava). */}
+      <section className="mb-6 overflow-hidden rounded-panel border border-primary/25 bg-surface-raised shadow-sm">
+        <button
+          type="button"
+          onClick={() => { setAberto((v) => !v); setAvisoDespesa(null); }}
+          aria-expanded={aberto}
+          className="flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-surface-sunken/50"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+            <Plus size={20} weight="bold" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-body font-semibold text-fg">Lançar despesa</span>
+            <span className="block text-caption text-fg-subtle">Aluguel, energia, material, marketing — o gasto entra na DRE na hora.</span>
+          </span>
+          <span className="font-numeric text-small text-primary">{aberto ? 'Fechar' : 'Abrir'}</span>
+        </button>
+
+        {aberto && (
+          <div className="space-y-3 border-t border-border px-5 py-4">
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                value={fDescricao}
+                onChange={(e) => setFDescricao(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); lancarDespesa(); } }}
+                placeholder="Descrição (ex.: Aluguel do galpão)"
+                aria-label="Descrição da despesa"
+                className="flex-[2] rounded-control border border-border bg-surface px-3 py-2 text-small text-fg outline-none transition-colors focus:border-primary"
+                autoFocus
+              />
+              <div className="flex flex-1 items-center rounded-control border border-border bg-surface px-3 focus-within:border-primary">
+                <span className="text-small text-fg-subtle">R$</span>
+                <input
+                  value={fValor}
+                  onChange={(e) => setFValor(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); lancarDespesa(); } }}
+                  placeholder="0,00"
+                  inputMode="decimal"
+                  aria-label="Valor da despesa"
+                  className="min-w-0 flex-1 bg-transparent px-2 py-2 text-right font-numeric text-small text-fg outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Tipo: fixa × variável (toggle, sem digitar). */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-caption text-fg-subtle">Tipo:</span>
+              {(['variavel', 'fixa'] as TipoDespesa[]).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => { setFTipo(t); if (t === 'variavel') setFRecorrente(false); }}
+                  aria-pressed={fTipo === t}
+                  className={`rounded-pill border px-3 py-1 text-caption font-medium transition-colors ${
+                    fTipo === t ? 'border-primary bg-primary/10 text-primary' : 'border-border text-fg-muted hover:border-border-strong'
+                  }`}
+                >
+                  {ROTULO_TIPO[t]}
+                </button>
+              ))}
+              {fTipo === 'fixa' && (
+                <label className="ml-1 inline-flex items-center gap-1.5 text-caption text-fg-muted">
+                  <input type="checkbox" checked={fRecorrente} onChange={(e) => setFRecorrente(e.target.checked)} className="accent-primary" />
+                  repete todo mês
+                </label>
+              )}
+            </div>
+
+            {/* Categoria: chips que preenchem (menos digitação). */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-caption text-fg-subtle">Categoria:</span>
+              {CATEGORIAS_RAPIDAS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setFCategoria(fCategoria === c ? '' : c)}
+                  aria-pressed={fCategoria === c}
+                  className={`rounded-pill border px-2.5 py-0.5 text-caption transition-colors ${
+                    fCategoria === c ? 'border-primary bg-primary/10 text-primary' : 'border-border text-fg-muted hover:border-border-strong'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+              <input
+                value={CATEGORIAS_RAPIDAS.includes(fCategoria) ? '' : fCategoria}
+                onChange={(e) => setFCategoria(e.target.value)}
+                placeholder="outra…"
+                aria-label="Categoria personalizada"
+                className="w-24 rounded-control border border-border bg-surface px-2.5 py-1 text-caption text-fg outline-none focus:border-primary"
+              />
+            </div>
+
+            {avisoDespesa && (
+              <p role={avisoDespesa.tom === 'erro' ? 'alert' : 'status'} className={`text-caption ${avisoDespesa.tom === 'erro' ? 'text-danger' : 'text-fg-muted'}`}>
+                {avisoDespesa.texto}
+              </p>
+            )}
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={lancarDespesa}
+                disabled={salvandoDespesa}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-primary px-4 text-small font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-60"
+              >
+                {salvandoDespesa ? 'Lançando…' : 'Lançar despesa'}
+              </button>
+              <button type="button" onClick={() => { setAberto(false); setAvisoDespesa(null); }} className="text-small text-fg-muted transition-colors hover:text-fg">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* O INSTRUMENTO da tela: arco duplo com a proporção fixa × variável —
           quanto do gasto é compromisso recorrente e quanto respira com o mês.
