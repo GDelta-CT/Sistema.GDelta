@@ -104,6 +104,50 @@ export async function buscarVeiculoPorPlaca(placaCrua: string): Promise<FetchSta
   }
 }
 
+/** Dados de veículo vindos do provedor externo de placa (via nossa rota /api/placa). */
+export type PlacaExterna = {
+  marca: string | null;
+  modelo: string | null;
+  ano_modelo: string | null;
+  cor: string | null;
+  chassi: string | null;
+  combustivel: string | null;
+  fipe_valor: number | null;
+};
+
+/**
+ * Busca os dados do veículo PELA PLACA num provedor externo (via nossa rota de
+ * servidor, que guarda a chave). "Menos digitação": preenche marca/modelo/ano/
+ * cor/chassi sozinho. `nao_configurado` = a chave da API ainda não foi posta no
+ * .env (a UI segue no manual, sem erro). Em DEMO não chama serviço externo.
+ */
+export async function buscarPlacaExterna(
+  placaCrua: string
+): Promise<
+  | { status: 'success'; data: PlacaExterna }
+  | { status: 'empty' }
+  | { status: 'nao_configurado' }
+  | { status: 'error'; message: string }
+> {
+  const placa = normalizarPlaca(placaCrua);
+  if (placa.length < 7) return { status: 'error', message: 'Placa inválida (confira os 7 caracteres).' };
+  if (DEMO) return { status: 'nao_configurado' };
+  try {
+    const resp = await withTimeout(fetch(`/api/placa?placa=${encodeURIComponent(placa)}`));
+    const j = (await resp.json()) as
+      | { status: 'success'; data: PlacaExterna }
+      | { status: 'empty' }
+      | { status: 'nao_configurado' }
+      | { status: 'error'; message?: string };
+    if (j.status === 'success') return { status: 'success', data: j.data };
+    if (j.status === 'empty') return { status: 'empty' };
+    if (j.status === 'nao_configurado') return { status: 'nao_configurado' };
+    return { status: 'error', message: j.message ?? 'Não foi possível consultar a placa.' };
+  } catch {
+    return { status: 'error', message: 'Não foi possível consultar a placa agora.' };
+  }
+}
+
 export type VeiculoInput = {
   placa: string;
   cliente_id?: string | null;

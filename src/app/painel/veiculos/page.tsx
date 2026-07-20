@@ -6,6 +6,7 @@ import { guardarSessao } from '@/lib/demo/session';
 import {
   listarVeiculos,
   criarVeiculo,
+  buscarPlacaExterna,
   normalizarChassi,
   normalizarRenavam,
   chassiPareceValido,
@@ -19,7 +20,7 @@ import {
   fipeBuscarValor,
   type FipeItem,
 } from '@/lib/fipe';
-import { Car, Sparkle, User, WarningCircle } from '@phosphor-icons/react';
+import { Car, Sparkle, User, WarningCircle, MagnifyingGlass } from '@phosphor-icons/react';
 import { PainelSkeleton } from '@/components/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
@@ -50,6 +51,9 @@ export default function VeiculosPage() {
   const [fipeValor, setFipeValor] = useState<number | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [formErro, setFormErro] = useState<string | null>(null);
+  // Busca "achar tudo pela placa" (provedor externo, via /api/placa).
+  const [buscandoPlaca, setBuscandoPlaca] = useState(false);
+  const [avisoPlaca, setAvisoPlaca] = useState<{ tom: 'ok' | 'info' | 'erro'; texto: string } | null>(null);
 
   // seletores FIPE
   const [marcas, setMarcas] = useState<FipeItem[]>([]);
@@ -119,6 +123,35 @@ export default function VeiculosPage() {
     }
   }
 
+  // "Achar tudo pela placa": consulta o provedor externo e preenche os campos
+  // sozinho (menos digitação). Degrada suave: sem chave/sem achar, segue manual.
+  async function buscarPlaca() {
+    if (buscandoPlaca) return;
+    setBuscandoPlaca(true);
+    setAvisoPlaca(null);
+    setFormErro(null);
+    const r = await buscarPlacaExterna(placa);
+    setBuscandoPlaca(false);
+    if (r.status === 'success') {
+      const d = r.data;
+      if (d.marca) setMarca(d.marca);
+      if (d.modelo) setModelo(d.modelo);
+      if (d.ano_modelo) setAnoModelo(d.ano_modelo);
+      if (d.cor) setCor(d.cor);
+      if (d.chassi) setChassi(normalizarChassi(d.chassi));
+      if (d.combustivel) setCombustivel(d.combustivel);
+      if (d.fipe_valor != null) setFipeValor(d.fipe_valor);
+      const resumo = [d.marca, d.modelo, d.ano_modelo].filter(Boolean).join(' ');
+      setAvisoPlaca({ tom: 'ok', texto: `Encontrado: ${resumo || 'dados preenchidos'}. Confira e complete o que faltar.` });
+    } else if (r.status === 'empty') {
+      setAvisoPlaca({ tom: 'info', texto: 'Placa não encontrada na base — preencha no manual.' });
+    } else if (r.status === 'nao_configurado') {
+      setAvisoPlaca({ tom: 'info', texto: 'Busca por placa ainda não ativada (falta a chave da API) — preencha no manual por enquanto.' });
+    } else {
+      setAvisoPlaca({ tom: 'erro', texto: r.message });
+    }
+  }
+
   async function adicionar(e: FormEvent) {
     e.preventDefault();
     setSalvando(true);
@@ -182,15 +215,33 @@ export default function VeiculosPage() {
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="flex-1">
             <label htmlFor="placa" className="mb-1.5 block text-caption text-fg-muted">Placa</label>
-            <input
-              id="placa"
-              value={placa}
-              onChange={(e) => setPlaca(e.target.value.toUpperCase())}
-              placeholder="ABC1D23"
-              required
-              aria-label="Placa"
-              className={`${input} font-numeric uppercase tracking-wide`}
-            />
+            <div className="flex items-center gap-2">
+              <input
+                id="placa"
+                value={placa}
+                onChange={(e) => { setPlaca(e.target.value.toUpperCase()); setAvisoPlaca(null); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); buscarPlaca(); } }}
+                placeholder="ABC1D23"
+                required
+                aria-label="Placa"
+                className={`${input} font-numeric uppercase tracking-wide`}
+              />
+              <button
+                type="button"
+                onClick={buscarPlaca}
+                disabled={buscandoPlaca || placa.replace(/[^A-Za-z0-9]/g, '').length < 7}
+                title="Achar marca, modelo, ano e cor pela placa"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border border-primary/40 bg-primary/10 px-3 text-small font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+              >
+                <MagnifyingGlass size={16} weight="bold" aria-hidden />
+                {buscandoPlaca ? 'Buscando…' : 'Buscar'}
+              </button>
+            </div>
+            {avisoPlaca && (
+              <p role={avisoPlaca.tom === 'erro' ? 'alert' : 'status'} className={`mt-1.5 text-caption ${avisoPlaca.tom === 'ok' ? 'text-success' : avisoPlaca.tom === 'erro' ? 'text-danger' : 'text-fg-muted'}`}>
+                {avisoPlaca.texto}
+              </p>
+            )}
           </div>
           <div className="flex-1">
             <label htmlFor="cliente" className="mb-1.5 block text-caption text-fg-muted">Cliente</label>
