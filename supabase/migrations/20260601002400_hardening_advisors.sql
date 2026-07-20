@@ -4,7 +4,11 @@
 -- PREPARADA em 2026-07-19 a partir dos advisors do TESTE (zivdqykrppatcgdezvqu).
 -- APLICADA no TESTE em 2026-07-19 com OK explícito do fundador; validada
 -- (21 policies otimizadas, índice criado, guarda do rascunho provada, advisors
--- de performance zerados). PROD (oycgiebdeoffjbcqycef): PENDENTE de OK.
+-- de performance zerados).
+-- APLICADA no PROD (oycgiebdeoffjbcqycef) em 2026-07-19, com OK explícito,
+-- adaptada: tabelas da leva 0008+ nasceram lá com policies já otimizadas e as
+-- RPCs públicas entraram direto na versão final; restaram as 5 policies da
+-- fundação + índice. Advisors do PROD: zero WARN além dos intencionais.
 -- Relatório completo: docs/research/hardening-advisors-teste-2026-07-19.md
 --
 -- O que esta migration faz (3 blocos):

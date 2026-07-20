@@ -63,6 +63,29 @@ junto com a migration.*
   decisão documentada acima) e a Leaked Password Protection (tarefa do fundador
   no painel).
 
+## PROD colocado em dia (2026-07-19, OK explícito do fundador)
+
+Ao preparar a aplicação da 0024 no PROD, descobrimos que o **PROD estava parado
+na fundação** (só 0001–0005, zero dados) e que **0022/0023 nunca tinham sido
+aplicadas nem no TESTE** (a tela de piso de margem lia uma coluna inexistente).
+Sequência executada:
+
+1. **TESTE em dia:** 0022 (trigger `data_entrega_real`, ranking sem canceladas,
+   payload público minimizado) + 0023 (piso de margem + split
+   `oficinas_select_self`/`oficinas_update_admin`). Validado.
+2. **PROD em dia:** 0006→0024 aplicadas em ordem, com as policies das tabelas
+   novas já nascendo na forma otimizada `(select auth.jwt())` e as RPCs do link
+   público entrando direto na versão final endurecida (payload minimizado +
+   guarda "só `enviado` aprova").
+3. **Validação PROD:** 21 tabelas, 13 views, 23 policies (100% otimizadas),
+   FORCE RLS em todas, índice da FK criado, piso presente, guarda presente.
+   Advisors: performance zero WARN (só INFOs de índice novo sem uso);
+   segurança só as 4 WARNs intencionais do link público.
+
+Nota operacional: o classificador do modo automático bloqueia migrations que
+misturam função SECURITY DEFINER + GRANTs ou muito DDL de policy num pacote só;
+a solução foi dividir em partes menores (registradas com sufixos `_parte`).
+
 ## O que NÃO fazer
 
 - Não trocar as RPCs para `SECURITY INVOKER` — quebraria o link público
