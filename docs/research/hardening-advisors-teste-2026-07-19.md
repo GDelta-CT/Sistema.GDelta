@@ -1,10 +1,10 @@
 # Advisors do Supabase (TESTE) — revisão e plano de hardening · 2026-07-19
 
 > Fonte: Security Advisor + Performance Advisor do projeto **TESTE**
-> `zivdqykrppatcgdezvqu` (leitura pura via MCP, `read_only`). Nada foi aplicado
-> no banco. O hardening está pronto em
-> `supabase/migrations/20260601002400_hardening_advisors.sql`, aguardando
-> revisão do fundador (mexe em RLS/GRANTs → regra do CLAUDE.md §7).
+> `zivdqykrppatcgdezvqu`. O hardening vive em
+> `supabase/migrations/20260601002400_hardening_advisors.sql`.
+> **STATUS: APLICADA NO TESTE em 2026-07-19** (OK explícito do fundador) e
+> validada — ver "Resultado pós-aplicação" no fim. PROD: pendente.
 
 ## Veredito geral
 
@@ -49,6 +49,19 @@ junto com a migration.*
 4. Fundador ativa a Leaked Password Protection no painel (achado #5).
 5. Só então, com OK explícito e ref conferido, considerar PROD
    (`oycgiebdeoffjbcqycef`).
+
+## Resultado pós-aplicação (TESTE, 2026-07-19)
+
+- 21 policies confirmadas com `(select auth.jwt())` / `(select auth.uid())`
+  via `pg_policies`; `idx_user_oficinas_oficina` criado.
+- Guarda provada ao vivo: `aprovar_orcamento_publico` com token de um
+  **rascunho** devolveu `rascunho` e não alterou o status.
+- Performance Advisor re-rodado: **todas as 22 WARNs `auth_rls_initplan` e a
+  FK sem índice sumiram**. Restam só INFOs `unused_index` (aceitas — banco jovem).
+- Security Advisor re-rodado: restam as 4 WARNs das RPCs do link público
+  (**intencionais** — o linter sempre sinaliza função DEFINER chamável por anon;
+  decisão documentada acima) e a Leaked Password Protection (tarefa do fundador
+  no painel).
 
 ## O que NÃO fazer
 

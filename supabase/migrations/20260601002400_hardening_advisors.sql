@@ -2,9 +2,9 @@
 -- 0024 — Hardening pós-advisors (Security + Performance Advisor do Supabase)
 -- =============================================================================
 -- PREPARADA em 2026-07-19 a partir dos advisors do TESTE (zivdqykrppatcgdezvqu).
--- >>> AINDA NÃO APLICADA EM NENHUM AMBIENTE. <<<
--- Toca RLS/GRANTs → pela regra do CLAUDE.md, exige revisão do fundador antes de
--- rodar (TESTE primeiro; PROD só depois de validada e com OK explícito).
+-- APLICADA no TESTE em 2026-07-19 com OK explícito do fundador; validada
+-- (21 policies otimizadas, índice criado, guarda do rascunho provada, advisors
+-- de performance zerados). PROD (oycgiebdeoffjbcqycef): PENDENTE de OK.
 -- Relatório completo: docs/research/hardening-advisors-teste-2026-07-19.md
 --
 -- O que esta migration faz (3 blocos):
