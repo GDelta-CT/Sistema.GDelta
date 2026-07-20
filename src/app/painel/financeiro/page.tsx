@@ -296,7 +296,7 @@ function CardRoi() {
           valor={horaHomem}
           onChange={setHoraHomem}
           step="0.01"
-          ajuda="premissa do PDF — ajustável"
+          ajuda="valor médio da hora no pátio — ajuste pro seu caso"
         />
         <div className="flex flex-col justify-center rounded-card border border-border bg-surface px-4 py-3">
           <span className="text-caption text-fg-subtle">Economia gerada / mês</span>
@@ -305,7 +305,7 @@ function CardRoi() {
       </div>
 
       <p className="mt-4 text-caption text-fg-subtle">
-        Cada hora salva no pátio vale {fmt(horaHomem)} — a premissa do estudo do GDelta.
+        Cada hora salva no pátio vale {fmt(horaHomem)} — ajuste pro número da sua oficina.
       </p>
     </section>
   );
@@ -330,7 +330,8 @@ const CONTADORES: { chave: keyof FinanceiroKpis; rotulo: string; Icone: Icon; ch
   { chave: 'os_abertas', rotulo: 'Abertas', Icone: ClipboardText, chip: 'bg-primary/10 text-primary' },
   { chave: 'os_em_producao', rotulo: 'Em produção', Icone: HourglassMedium, chip: 'bg-warning-tint text-warning' },
   { chave: 'os_concluidas', rotulo: 'Concluídas', Icone: CheckCircle, chip: 'bg-success-tint text-success' },
-  { chave: 'os_entregues', rotulo: 'Entregues', Icone: Package, chip: 'bg-success-bg text-on-success' },
+  // Contador é neutro: tint (registro baixo do semáforo), nunca fill sólido.
+  { chave: 'os_entregues', rotulo: 'Entregues', Icone: Package, chip: 'bg-success-tint text-success' },
 ];
 
 /** Métricas-herói de receita/ticket: três mostradores em destaque (currency).
@@ -355,13 +356,15 @@ const HERO: {
     valor: 'text-fg',
   },
   {
+    // Verde é ESTADO, não decoração: receita entregue é um mostrador neutro
+    // (sem limiar/meta aqui), então fica no registro padrão da marca.
     chave: 'receita_entregue',
     rotulo: 'Receita entregue',
     ajuda: 'OS já entregues ao cliente',
     Icone: CurrencyDollar,
-    medalhao: 'bg-success-tint text-success',
-    trilho: 'bg-success/40',
-    valor: 'text-success',
+    medalhao: 'bg-primary/10 text-primary',
+    trilho: 'bg-primary/35',
+    valor: 'text-fg',
   },
   {
     chave: 'ticket_medio',
@@ -493,6 +496,14 @@ export default function FinanceiroPage() {
   const maxValorOs = Math.max(1, ...(funilOs.data ?? []).map((l) => Number(l.valor_total)));
   const maxQtdOrc = Math.max(1, ...(funilOrc.data ?? []).map((l) => l.qtd));
   const maxValorRanking = Math.max(1, ...(ranking.data ?? []).map((l) => Number(l.valor_total)));
+
+  // Número real da OS por id (a view da cabine não traz `numero`): montamos o
+  // mapa a partir das fontes que trazem — margem real (TODAS as OS não
+  // canceladas) e, como reforço, o estouro de insumo. Cobre praticamente toda
+  // OS com ciclo de cabine; sem correspondência, o rótulo é honesto.
+  const numeroPorOs = new Map<string, number>();
+  for (const o of linhasMargem) numeroPorOs.set(o.os_id, o.numero);
+  for (const o of insumoEstouro) numeroPorOs.set(o.os_comercial_id, o.numero);
 
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
@@ -809,6 +820,8 @@ export default function FinanceiroPage() {
                   {(margem.data ?? []).map((o) => {
                     const pct = Number(o.margem_pct);
                     const faixaMargem = statusMargem(pct);
+                    // Semáforo NUNCA só com cor: ícone + rótulo vêm da fonte única.
+                    const visualMargem = VISUAL_TOM[faixaMargem.tone as keyof typeof VISUAL_TOM];
                     return (
                       <li
                         key={o.os_id}
@@ -828,7 +841,9 @@ export default function FinanceiroPage() {
                             <span className="text-caption text-fg-subtle">Margem</span>
                             <span className="font-numeric text-small font-medium text-fg">{fmt(Number(o.margem_real))}</span>
                           </span>
-                          <StatusChip tone={faixaMargem.tone}>{num(pct)}%</StatusChip>
+                          <StatusChip tone={faixaMargem.tone} icon={visualMargem.Icone}>
+                            {faixaMargem.label} · {num(pct)}%
+                          </StatusChip>
                         </div>
                       </li>
                     );
@@ -917,13 +932,14 @@ export default function FinanceiroPage() {
                     {cabineDesperdicio.map((c) => {
                       const desperdicio = Number(c.desperdicio_minutos);
                       const tone: ChipTone = desperdicio > 0 ? 'danger' : 'success';
+                      const numeroOs = numeroPorOs.get(c.os_comercial_id);
                       return (
                         <li
                           key={c.os_comercial_id}
                           className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border border-border bg-surface px-3.5 py-3 shadow-xs transition-[border-color,box-shadow] duration-150 ease-default hover:border-border-strong hover:shadow-sm"
                         >
                           <span className="font-numeric text-small font-semibold text-fg">
-                            OS {c.os_comercial_id.slice(0, 8)}
+                            {numeroOs != null ? `OS-${num(numeroOs)}` : 'OS sem número'}
                           </span>
                           <div className="ml-auto flex flex-wrap items-baseline gap-x-4 gap-y-1">
                             <span className="flex items-baseline gap-1.5">

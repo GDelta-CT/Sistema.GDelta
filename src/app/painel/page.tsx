@@ -86,104 +86,134 @@ export default function PainelPage() {
   }
 
   if (estado === 'carregando') {
-    return <PainelSkeleton maxWidth="max-w-3xl" />;
+    return <PainelSkeleton maxWidth="max-w-5xl" />;
   }
 
-  const navItems: { href: string; titulo: string; desc: string; Icone: Icon }[] = [
+  type NavItem = { href: string; titulo: string; desc: string; Icone: Icon };
+  type GrupoNav = { dominio: string; itens: NavItem[] };
+
+  // A casa organizada por domínio — o mesmo mapa mental da sidebar, para o
+  // dono achar cada instrumento sem procurar.
+  const grupos: GrupoNav[] = [
     {
-      href: '/painel/clientes',
-      titulo: 'Clientes',
-      desc: 'Cadastro e histórico de quem confia na sua oficina.',
-      Icone: Users,
+      dominio: 'Comercial',
+      itens: [
+        {
+          href: '/painel/orcamentos',
+          titulo: 'Orçamentos',
+          desc: 'Monte propostas e veja o lucro em tempo real.',
+          Icone: Receipt,
+        },
+        {
+          href: '/painel/comercial',
+          titulo: 'Funil comercial',
+          desc: 'Conversão e ticket médio dos orçamentos, por canal.',
+          Icone: Funnel,
+        },
+        {
+          href: '/painel/clientes',
+          titulo: 'Clientes',
+          desc: 'Cadastro e histórico de quem confia na sua oficina.',
+          Icone: Users,
+        },
+        {
+          href: '/painel/veiculos',
+          titulo: 'Veículos',
+          desc: 'Placas, modelos e o dono de cada carro.',
+          Icone: Car,
+        },
+      ],
     },
     {
-      href: '/painel/veiculos',
-      titulo: 'Veículos',
-      desc: 'Placas, modelos e o dono de cada carro.',
-      Icone: Car,
+      dominio: 'Financeiro',
+      itens: [
+        {
+          href: '/painel/financeiro',
+          titulo: 'Financeiro',
+          desc: 'KPIs, funil e ranking — o pulso do faturamento.',
+          Icone: ChartLineUp,
+        },
+        {
+          href: '/painel/kpis',
+          titulo: 'KPIs',
+          desc: 'Os 9 indicadores estratégicos com metas e semáforo.',
+          Icone: Target,
+        },
+        {
+          href: '/painel/dre',
+          titulo: 'DRE',
+          desc: 'Demonstração de resultado — a linguagem do contador.',
+          Icone: Scales,
+        },
+        {
+          href: '/painel/fluxo',
+          titulo: 'Fluxo de caixa',
+          desc: 'Projeção semanal — evita o saldo negativo.',
+          Icone: Wallet,
+        },
+        {
+          href: '/painel/aging',
+          titulo: 'Vencimentos',
+          desc: 'Idade de recebíveis e pagáveis, por faixa.',
+          Icone: ClockCountdown,
+        },
+        {
+          href: '/painel/despesas',
+          titulo: 'Despesas',
+          desc: 'Custos fixos e variáveis, por categoria.',
+          Icone: Money,
+        },
+        {
+          href: '/painel/fornecedores',
+          titulo: 'Fornecedores',
+          desc: 'Contas a pagar com status e vencimento.',
+          Icone: Storefront,
+        },
+        {
+          href: '/painel/notas',
+          titulo: 'Notas fiscais',
+          desc: 'NFS-e e NF-e emitidas a partir das OS.',
+          Icone: FileText,
+        },
+      ],
     },
     {
-      href: '/painel/orcamentos',
-      titulo: 'Orçamentos',
-      desc: 'Monte propostas e veja o lucro em tempo real.',
-      Icone: Receipt,
-    },
-    {
-      href: '/painel/comercial',
-      titulo: 'Pipeline comercial',
-      desc: 'Conversão e ticket médio dos orçamentos, por canal.',
-      Icone: Funnel,
-    },
-    {
-      href: '/painel/os',
-      titulo: 'Ordens de serviço',
-      desc: 'Acompanhe a produção das OS aprovadas.',
-      Icone: ClipboardText,
-    },
-    {
-      href: '/painel/notas',
-      titulo: 'Notas fiscais',
-      desc: 'NFS-e e NF-e emitidas a partir das OS.',
-      Icone: FileText,
-    },
-    {
-      href: '/painel/financeiro',
-      titulo: 'Financeiro',
-      desc: 'KPIs, funil e ranking — o pulso do faturamento.',
-      Icone: ChartLineUp,
-    },
-    {
-      href: '/painel/kpis',
-      titulo: 'KPIs',
-      desc: 'Os 9 indicadores estratégicos com metas e semáforo.',
-      Icone: Target,
-    },
-    {
-      href: '/painel/dre',
-      titulo: 'DRE',
-      desc: 'Demonstração de resultado — a linguagem do contador.',
-      Icone: Scales,
-    },
-    {
-      href: '/painel/despesas',
-      titulo: 'Despesas',
-      desc: 'Custos fixos e variáveis, por categoria.',
-      Icone: Money,
-    },
-    {
-      href: '/painel/fornecedores',
-      titulo: 'Fornecedores',
-      desc: 'Contas a pagar com status e vencimento.',
-      Icone: Storefront,
-    },
-    {
-      href: '/painel/aging',
-      titulo: 'Aging',
-      desc: 'Idade de recebíveis e pagáveis, por faixa.',
-      Icone: ClockCountdown,
-    },
-    {
-      href: '/painel/fluxo',
-      titulo: 'Fluxo de caixa',
-      desc: 'Projeção semanal — evita o saldo negativo.',
-      Icone: Wallet,
-    },
-    {
-      href: '/painel/estoque',
-      titulo: 'Estoque',
-      desc: 'Peças e materiais, com alerta de estoque baixo.',
-      Icone: Package,
-    },
-    {
-      href: '/painel/tintas',
-      titulo: 'Tintas',
-      desc: 'Fórmulas de cor custeadas por grama — margem honesta.',
-      Icone: PaintBucket,
+      dominio: 'Operação',
+      itens: [
+        {
+          href: '/painel/os',
+          titulo: 'Ordens de serviço',
+          desc: 'Acompanhe a produção das OS aprovadas.',
+          Icone: ClipboardText,
+        },
+        {
+          href: '/painel/estoque',
+          titulo: 'Estoque',
+          desc: 'Peças e materiais, com alerta de estoque baixo.',
+          Icone: Package,
+        },
+        {
+          href: '/painel/tintas',
+          titulo: 'Tintas',
+          desc: 'Fórmulas de cor custeadas por grama — margem honesta.',
+          Icone: PaintBucket,
+        },
+      ],
     },
   ];
 
+  // Nome da oficina ativa (a carimbada na sessão; senão, a primeira liberada).
+  const oficinaAtual = oficinas.find((o) => o.id === oficinaIdJWT) ?? oficinas[0] ?? null;
+
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6 sm:py-12">
+    <main className="relative isolate mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-12">
+      {/* Wash de profundidade da marca — gradiente sutilíssimo via token (só
+          opacidade sobre --primary), decorativo, atrás de todo o conteúdo. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-[radial-gradient(ellipse_80%_100%_at_50%_0%,color-mix(in_oklch,var(--primary)_7%,transparent),transparent_75%)]"
+      />
+
       <header className="mb-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-5">
         <div className="flex items-center gap-3.5">
           {/* Símbolo da marca; o texto "GDelta" ao lado já nomeia → decorativo. */}
@@ -193,7 +223,7 @@ export default function PainelPage() {
             <h1 className="font-display text-h1 leading-none text-fg">Bem-vindo de volta</h1>
             {email && (
               <p className="mt-1.5 truncate text-small text-fg-muted">
-                Tudo da oficina, num só lugar — <span className="font-numeric text-fg">{email}</span>
+                Tudo da oficina, num só lugar — <span className="font-medium text-fg">{email}</span>
               </p>
             )}
           </div>
@@ -209,39 +239,50 @@ export default function PainelPage() {
 
       <OnboardingPrimeirosPassos />
 
-      <nav aria-label="Navegação do painel" className="mb-8">
-        <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          {navItems.map(({ href, titulo, desc, Icone }) => (
-            <li key={href}>
-              <Link
-                href={href}
-                className="group relative flex h-full min-h-11 flex-col gap-3 overflow-hidden rounded-card border border-border bg-surface p-5 shadow-sm transition-[transform,box-shadow,border-color] duration-200 ease-default hover:-translate-y-1 hover:border-primary hover:shadow-lg active:translate-y-0 active:shadow-md"
-              >
-                {/* Brilho da marca no canto — decorativo, só opacidade. */}
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-pill bg-primary opacity-0 blur-2xl transition-opacity duration-200 ease-default group-hover:opacity-10"
-                />
-                <span
-                  className="flex h-11 w-11 items-center justify-center rounded-control bg-primary/10 text-primary ring-1 ring-inset ring-primary/10 transition-colors duration-200 ease-default group-hover:bg-primary/15 group-hover:ring-primary/25"
-                  aria-hidden
-                >
-                  <Icone size={24} weight="duotone" />
-                </span>
-                <span className="flex items-center gap-1.5 font-display text-h3 leading-tight text-fg transition-colors duration-200 ease-default group-hover:text-primary">
-                  {titulo}
-                  <ArrowRight
-                    size={18}
-                    weight="bold"
-                    className="-translate-x-1 opacity-0 transition-[transform,opacity] duration-200 ease-default group-hover:translate-x-0 group-hover:opacity-100"
-                    aria-hidden
-                  />
-                </span>
-                <span className="text-caption leading-relaxed text-fg-subtle">{desc}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <nav aria-label="Navegação do painel" className="mb-8 space-y-8">
+        {grupos.map(({ dominio, itens }) => (
+          <section key={dominio} aria-label={dominio}>
+            {/* Header de seção discreto: overline + régua. */}
+            <div className="mb-3.5 flex items-center gap-3">
+              <h2 className="shrink-0 text-overline uppercase tracking-[0.18em] text-fg-subtle">
+                {dominio}
+              </h2>
+              <span aria-hidden className="h-px flex-1 bg-border" />
+            </div>
+            <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              {itens.map(({ href, titulo, desc, Icone }) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    className="group relative flex h-full min-h-11 flex-col gap-3 overflow-hidden rounded-card border border-border bg-surface p-5 shadow-sm transition-[transform,box-shadow,border-color] duration-200 ease-default hover:-translate-y-1 hover:border-primary hover:shadow-lg active:translate-y-0 active:shadow-md"
+                  >
+                    {/* Brilho da marca no canto — decorativo, só opacidade. */}
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-pill bg-primary opacity-0 blur-2xl transition-opacity duration-200 ease-default group-hover:opacity-10"
+                    />
+                    <span
+                      className="flex h-11 w-11 items-center justify-center rounded-control bg-primary/10 text-primary ring-1 ring-inset ring-primary/10 transition-colors duration-200 ease-default group-hover:bg-primary/15 group-hover:ring-primary/25"
+                      aria-hidden
+                    >
+                      <Icone size={24} weight="duotone" />
+                    </span>
+                    <span className="flex items-center gap-1.5 font-display text-h3 leading-tight text-fg transition-colors duration-200 ease-default group-hover:text-primary">
+                      {titulo}
+                      <ArrowRight
+                        size={18}
+                        weight="bold"
+                        className="-translate-x-1 opacity-0 transition-[transform,opacity] duration-200 ease-default group-hover:translate-x-0 group-hover:opacity-100"
+                        aria-hidden
+                      />
+                    </span>
+                    <span className="text-caption leading-relaxed text-fg-subtle">{desc}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </nav>
 
       <section className="rounded-panel border border-border bg-surface-raised p-6 shadow-lg sm:p-7">
@@ -250,23 +291,20 @@ export default function PainelPage() {
         <dl className="grid gap-3.5 sm:grid-cols-2">
           <div className="rounded-card border border-border bg-surface p-4 shadow-xs">
             <dt className="text-caption uppercase tracking-wide text-fg-subtle">Logado como</dt>
-            <dd className="mt-1.5 break-all font-numeric text-small text-fg">{email}</dd>
+            <dd className="mt-1.5 break-all text-small text-fg">{email}</dd>
           </div>
           <div className="rounded-card border border-border bg-surface p-4 shadow-xs">
-            <dt className="text-caption uppercase tracking-wide text-fg-subtle">
-              <code className="font-numeric">oficina_id</code> carimbado no JWT
-            </dt>
-            <dd className="mt-1.5 break-all font-numeric text-small text-fg">{oficinaIdJWT ?? '—'}</dd>
+            <dt className="text-caption uppercase tracking-wide text-fg-subtle">Sua oficina</dt>
+            <dd className="mt-1.5 break-words text-small font-medium text-fg">
+              {oficinaAtual?.nome ?? '—'}
+            </dd>
           </div>
         </dl>
 
         <div className="mt-7 border-t border-border pt-6">
           <div className="mb-4 flex items-center gap-2">
             <Buildings size={18} weight="duotone" className="shrink-0 text-fg-muted" aria-hidden />
-            <p className="text-small font-medium text-fg">
-              Oficinas que você enxerga{' '}
-              <span className="text-fg-subtle">(filtrado por RLS)</span>
-            </p>
+            <p className="text-small font-medium text-fg">Oficinas no seu acesso</p>
           </div>
           {erro && (
             <p
@@ -296,7 +334,11 @@ export default function PainelPage() {
                     <Buildings size={16} weight="duotone" className="shrink-0 text-primary" aria-hidden />
                     {o.nome}
                   </span>
-                  <span className="font-numeric text-caption text-fg-subtle">{o.id}</span>
+                  {o.id === oficinaIdJWT && (
+                    <span className="rounded-pill bg-primary/10 px-2 py-0.5 text-caption font-medium text-primary">
+                      Ativa
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

@@ -113,8 +113,12 @@ function CardKpi({ kpi }: { kpi: KpiResultado }) {
     kpi.atingimento === null ? 0 : Math.max(0, Math.min(100, Math.round(kpi.atingimento * 100)));
 
   return (
-    <article className="relative flex flex-col overflow-hidden rounded-card border border-border bg-surface p-5 shadow-sm transition-[border-color,box-shadow] duration-200 ease-default hover:border-border-strong hover:shadow-md">
-      <span aria-hidden className={`absolute inset-x-0 top-0 h-0.5 ${ACENTO_STATUS[kpi.status]}`} />
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-card border border-border bg-surface p-5 shadow-sm transition-[border-color,box-shadow,transform] duration-200 ease-default hover:border-border-strong hover:shadow-md motion-safe:hover:-translate-y-1">
+      {/* Trilho de acento: no hover ele "acende" um pouco mais alto. */}
+      <span
+        aria-hidden
+        className={`absolute inset-x-0 top-0 h-0.5 transition-[height] duration-200 ease-default motion-safe:group-hover:h-1 ${ACENTO_STATUS[kpi.status]}`}
+      />
 
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-small font-medium leading-snug text-fg">{meta.nome}</h2>
@@ -133,13 +137,14 @@ function CardKpi({ kpi }: { kpi: KpiResultado }) {
       </p>
 
       {/* Mostrador de atingimento (a assinatura GDelta) + meta. O arco preenche
-          a fração da meta atingida; o % vive no centro, o alvo ao lado. */}
+          a fração da meta atingida; o % vive no centro, o alvo ao lado. No hover
+          do card o medidor ganha ênfase (escala a partir da base do arco). */}
       <div className="mt-4 flex items-center gap-4">
         <Medidor
           fracao={progresso / 100}
           traco={aguardando ? 'var(--border-strong)' : TRACO_STATUS[kpi.status]}
           ariaLabel={`${meta.nome}: ${aguardando ? 'aguardando dados' : `${progresso}% da meta`}`}
-          className="max-w-[6.5rem] shrink-0"
+          className="max-w-[6.5rem] shrink-0 origin-bottom transition-transform duration-200 ease-default motion-safe:group-hover:scale-105"
         >
           <span
             className={`font-numeric text-body font-semibold tabular-nums ${
@@ -172,6 +177,9 @@ export default function KpisPage() {
   const [estado, setEstado] = useState<Estado>('carregando');
   // FAIL-SOFT: carregarKpis nunca lança; guardamos o mapa completo dos 9 KPIs.
   const [kpis, setKpis] = useState<Record<KpiChave, KpiResultado> | null>(null);
+  // Entrada em cascata dos cards: false → true no frame seguinte ao "pronto".
+  // Com prefers-reduced-motion o CSS global zera as durações → aparição imediata.
+  const [entrou, setEntrou] = useState(false);
 
   const carregar = useCallback(async () => {
     const dados = await carregarKpis();
@@ -184,6 +192,12 @@ export default function KpisPage() {
     // redireciona; em demo libera direto e carrega os dados fictícios.
     guardarSessao(router, () => carregar());
   }, [router, carregar]);
+
+  useEffect(() => {
+    if (estado !== 'pronto') return;
+    const id = requestAnimationFrame(() => setEntrou(true));
+    return () => cancelAnimationFrame(id);
+  }, [estado]);
 
   if (estado === 'carregando' || !kpis) {
     return <PainelSkeleton maxWidth="max-w-5xl" />;
@@ -218,18 +232,28 @@ export default function KpisPage() {
         </span>
       </div>
 
-      {/* Grid dos 9 KPIs (sempre completo, renderiza com banco vazio/sem token). */}
+      {/* Grid dos 9 KPIs (sempre completo, renderiza com banco vazio/sem token).
+          Entrada em cascata: cada card sobe/aparece com um pequeno atraso
+          incremental — só transição CSS, anulada por prefers-reduced-motion. */}
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-        {lista.map((kpi) => (
-          <CardKpi key={kpi.chave} kpi={kpi} />
+        {lista.map((kpi, i) => (
+          <div
+            key={kpi.chave}
+            style={{ transitionDelay: entrou ? `${i * 45}ms` : '0ms' }}
+            className={`transition-[opacity,transform] duration-500 ease-default ${
+              entrou ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
+            }`}
+          >
+            <CardKpi kpi={kpi} />
+          </div>
         ))}
       </div>
 
-      {/* Honestidade de medição: o que ainda depende de migrations no TEST. */}
+      {/* Honestidade de medição — na língua do dono, sem jargão de infra. */}
       <p className="mt-8 text-caption leading-relaxed text-fg-subtle">
         Os indicadores ao vivo nascem do que você já registra. Retrabalho, RH (faturamento por
         funcionário e custo de folha) e ocupação por boxes ficam <span className="text-fg-muted">aguardando dados</span>{' '}
-        até que as tabelas correspondentes sejam aplicadas no ambiente — então preenchem sozinhos, sem mudar a tela.
+        e ligam sozinhos quando esses lançamentos começarem a existir no sistema — sem mudar a tela.
       </p>
     </main>
   );

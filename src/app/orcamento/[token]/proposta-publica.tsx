@@ -266,17 +266,32 @@ export function PropostaPublicaView({ token }: { token: string }) {
           </ul>
         )}
 
-        {/* Total final pro cliente */}
-        <div className="mt-5 flex items-center justify-between border-t border-border pt-5">
-          <span className="text-body font-semibold text-fg">Total</span>
-          <span className="font-numeric text-metric-md tabular-nums text-fg">{fmt(proposta.total)}</span>
+        {/* Total final pro cliente — o número-herói da proposta. */}
+        <div className="mt-5 rounded-card border border-primary/20 bg-primary/5 px-4 py-4 sm:px-5">
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0">
+              <p className="text-overline uppercase tracking-[0.12em] text-fg-subtle">
+                Total do serviço
+              </p>
+              {proposta.desconto > 0 && (
+                <p className="mt-1 text-caption text-fg-muted">
+                  Já com desconto de {fmt(proposta.desconto)} aplicado
+                </p>
+              )}
+            </div>
+            <p className="font-numeric text-metric leading-none tracking-tight tabular-nums text-fg">
+              {fmt(proposta.total)}
+            </p>
+          </div>
         </div>
 
-        {/* Selo de confiança */}
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-caption text-fg-subtle">
-          <ShieldCheck size={14} weight="fill" aria-hidden />
-          Proposta enviada pela oficina · valores sem surpresas
-        </p>
+        {/* Selo de confiança — orçamento transparente. */}
+        <div className="mt-4 flex justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-pill bg-surface-sunken px-3 py-1.5 text-caption font-medium text-fg-muted ring-1 ring-inset ring-border">
+            <ShieldCheck size={14} weight="fill" aria-hidden className="text-primary" />
+            Orçamento transparente — o valor fechado, sem surpresas
+          </span>
+        </div>
       </article>
 
       {/* Ação do cliente — Aprovar / confirmações */}
@@ -303,16 +318,32 @@ export function PropostaPublicaView({ token }: { token: string }) {
               Esta proposta já foi respondida. Se precisar, fale com a oficina para gerar um novo orçamento.
             </p>
           </div>
+        ) : proposta.status === 'rascunho' ? (
+          /* Regra do banco: a aprovação só vale para proposta ENVIADA — um
+             rascunho não aprova. Aqui a UI é honesta e nem oferece o botão. */
+          <div
+            role="status"
+            className="flex flex-col items-center gap-2 rounded-panel border border-border bg-surface-sunken px-6 py-7 text-center"
+          >
+            <Clock size={36} weight="fill" aria-hidden className="text-fg-subtle" />
+            <p className="font-display text-h3 text-fg">Proposta em preparação</p>
+            <p className="max-w-prose text-small text-fg-muted">
+              A oficina ainda está finalizando este orçamento. Assim que ele for enviado, a
+              aprovação libera por este mesmo link.
+            </p>
+          </div>
         ) : (
           <>
             <button
               type="button"
               onClick={aprovar}
               disabled={acao.tipo === 'enviando'}
-              className="flex h-14 w-full items-center justify-center gap-2 rounded-control bg-success text-body-lg font-semibold text-on-success shadow-md transition-[background-color,box-shadow,transform] duration-150 ease-default hover:shadow-lg active:scale-[0.99] disabled:opacity-60 disabled:active:scale-100"
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-control bg-success px-4 text-body-lg font-semibold text-on-success shadow-md transition-[background-color,box-shadow,transform] duration-150 ease-default hover:shadow-lg motion-safe:hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] disabled:opacity-60 disabled:hover:translate-y-0 disabled:active:scale-100"
             >
               <CheckCircle size={22} weight="fill" aria-hidden />
-              {acao.tipo === 'enviando' ? 'Aprovando…' : 'Aprovar orçamento'}
+              {acao.tipo === 'enviando'
+                ? 'Aprovando…'
+                : `Aprovar orçamento · ${fmt(proposta.total)}`}
             </button>
             <p className="mt-2 text-center text-caption text-fg-subtle">
               Ao aprovar, sua resposta fica registrada e a oficina dá sequência.

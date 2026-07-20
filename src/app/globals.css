@@ -280,5 +280,10 @@ h1, h2, h3, .font-display {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    /* Zera também o atraso: sem isso, uma entrada em cascata (stagger via
+       transition-delay inline, ex.: KPIs) ainda apareceria escalonada — só
+       sem o deslize. O !important vence o delay inline. */
+    animation-delay: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
 }
