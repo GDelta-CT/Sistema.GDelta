@@ -25,7 +25,7 @@
 export const runtime = 'nodejs';
 
 import { createClient } from '@supabase/supabase-js';
-import { getAgregador, type TipoNota } from '@/lib/fiscal';
+import { getAgregador, type TipoNota, type PrestadorFiscal, type AmbienteFiscal } from '@/lib/fiscal';
 
 /** Corpo aceito pelo endpoint. `tipo` é opcional (default 'nfse'). */
 type EmitirBody = {
@@ -44,7 +44,39 @@ type OsParaEmissao = {
   cliente: { nome: string | null; documento: string | null } | null;
 };
 
+/**
+ * Recorte da config fiscal da oficina (public.oficinas, migration 0026). São os
+ * dados do PRESTADOR que a NFS-e exige além do tomador; não são segredo, mas o
+ * carregamento server-side garante que respeitam a RLS da oficina do usuário.
+ */
+type OficinaFiscalRow = {
+  cnpj: string | null;
+  inscricao_municipal: string | null;
+  municipio_ibge: string | null;
+  item_lista_servico: string | null;
+  codigo_tributario_municipio: string | null;
+  aliquota_iss_pct: number | string | null;
+  iss_retido: boolean | null;
+  discriminacao_padrao: string | null;
+  fiscal_ambiente: string | null;
+};
+
 type QueryResult<T> = { data: T | null; error: { message: string } | null };
+
+/**
+ * Lê (sem re-validar assinatura) um claim do JWT já autenticado por
+ * `supa.auth.getUser()`. Usado só para o PAPEL do usuário — o token já foi
+ * validado pelo Supabase, então ler os claims dele é confiável.
+ */
+function lerClaimJwt(token: string, claim: string): string | null {
+  try {
+    const base = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(Buffer.from(base, 'base64').toString('utf8')) as Record<string, unknown>;
+    return typeof payload[claim] === 'string' ? (payload[claim] as string) : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function POST(req: Request): Promise<Response> {
   try {
@@ -70,6 +102,16 @@ export async function POST(req: Request): Promise<Response> {
     } = await supa.auth.getUser();
     if (!user) {
       return Response.json({ ok: false, message: 'Sessão ausente.' }, { status: 401 });
+    }
+
+    // 2b) Emitir nota fiscal é ato de gestão (documento legal + custo por
+    //     emissão no agregador). Só dono/gerente — mesma régua da config fiscal.
+    const papel = lerClaimJwt(authHeader.slice(7), 'user_role');
+    if (papel !== 'dono' && papel !== 'gerente') {
+      return Response.json(
+        { ok: false, message: 'Só o dono ou gerente da oficina pode emitir nota fiscal.' },
+        { status: 403 }
+      );
     }
 
     // 3) Body: { os_comercial_id: string, tipo?: 'nfse' | 'nfe' } (default 'nfse').
@@ -99,6 +141,29 @@ export async function POST(req: Request): Promise<Response> {
       return Response.json({ ok: false, message: 'OS não encontrada.' }, { status: 404 });
     }
 
+    // 4b) Dedup: se a OS já tem nota em processamento ou autorizada, NÃO emite de
+    //     novo — evita duplicar o documento fiscal e o custo por emissão. A Focus
+    //     também deduplica pela ref, mas a trava local poupa a chamada e o rascunho órfão.
+    const { data: jaTem } = (await supa
+      .from('notas_fiscais')
+      .select('id, status')
+      .eq('os_comercial_id', osComercialId)
+      .in('status', ['processando', 'autorizada'])
+      .order('criado_em', { ascending: false })
+      .limit(1)) as QueryResult<{ id: string; status: string }[]>;
+    const jaEmitida = jaTem?.[0];
+    if (jaEmitida) {
+      return Response.json({
+        ok: true,
+        status: jaEmitida.status,
+        message:
+          jaEmitida.status === 'autorizada'
+            ? 'Esta OS já tem nota autorizada.'
+            : 'Esta OS já tem uma nota em processamento.',
+        nota_id: jaEmitida.id,
+      });
+    }
+
     // 5) Rascunho da nota ANTES de chamar o agregador (oficina_id vem do trigger).
     const { data: nota, error: notaError } = (await supa
       .from('notas_fiscais')
@@ -117,8 +182,31 @@ export async function POST(req: Request): Promise<Response> {
 
     const notaId = nota.id;
 
-    // 6) Emissão server-side. Caminho esperado hoje: o NullAgregador lança
-    //    "não configurado" — a nota permanece como 'rascunho'.
+    // 6) Config fiscal da oficina (prestador). Mesma RLS: só a oficina do
+    //    usuário. Ausência/coluna faltando -> prestador undefined; o adapter
+    //    então lança "config fiscal incompleta" (a nota fica em rascunho).
+    const { data: cfg } = (await supa
+      .from('oficinas')
+      .select(
+        'cnpj, inscricao_municipal, municipio_ibge, item_lista_servico, codigo_tributario_municipio, aliquota_iss_pct, iss_retido, discriminacao_padrao, fiscal_ambiente'
+      )
+      .maybeSingle()) as QueryResult<OficinaFiscalRow>;
+
+    const prestador: PrestadorFiscal | undefined = cfg
+      ? {
+          cnpj: cfg.cnpj ?? null,
+          inscricaoMunicipal: cfg.inscricao_municipal ?? null,
+          municipioIbge: cfg.municipio_ibge ?? null,
+          itemListaServico: cfg.item_lista_servico ?? null,
+          codigoTributarioMunicipio: cfg.codigo_tributario_municipio ?? null,
+          aliquotaIssPct: cfg.aliquota_iss_pct != null ? Number(cfg.aliquota_iss_pct) : null,
+          issRetido: cfg.iss_retido === true,
+          ambiente: (cfg.fiscal_ambiente === 'producao' ? 'producao' : 'homologacao') as AmbienteFiscal,
+        }
+      : undefined;
+
+    // 7) Emissão server-side. Sem token/config, o agregador lança e a nota
+    //    permanece como 'rascunho' (a mensagem volta ao cliente, sem segredos).
     try {
       const r = await getAgregador().emitir({
         osComercialId,
@@ -128,6 +216,8 @@ export async function POST(req: Request): Promise<Response> {
           nome: os.cliente?.nome ?? 'Sem cliente',
           documento: os.cliente?.documento ?? null,
         },
+        descricao: cfg?.discriminacao_padrao ?? undefined,
+        prestador,
       });
 
       await supa
@@ -145,7 +235,14 @@ export async function POST(req: Request): Promise<Response> {
         })
         .eq('id', notaId);
 
-      return Response.json({ ok: true, status: r.status, message: 'Emissão enviada.', nota_id: notaId });
+      // Mensagem HONESTA: numa rejeição, o motivo da prefeitura vem em r.mensagem
+      // (não anunciar "Emissão enviada." numa caixa vermelha).
+      return Response.json({
+        ok: true,
+        status: r.status,
+        message: r.mensagem ?? 'Emissão enviada.',
+        nota_id: notaId,
+      });
     } catch (e) {
       // Falha esperada quando não há agregador/credencial configurada. A nota
       // já existe em 'rascunho'; devolvemos a mensagem do agregador (sem segredos).

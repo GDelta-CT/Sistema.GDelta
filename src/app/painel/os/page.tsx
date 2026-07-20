@@ -9,6 +9,8 @@ import {
   User,
   Clock,
   WarningCircle,
+  CheckCircle,
+  ArrowsClockwise,
   Receipt,
 } from '@phosphor-icons/react';
 import { DEMO } from '@/lib/demo/mode';
@@ -50,6 +52,28 @@ const chipStatus: Record<StatusOs, Tone> = {
 
 const nomeStatus = (s: StatusOs) => STATUS_OS.find((x) => x.id === s)?.nome ?? s;
 
+/** Tom honesto do aviso fiscal por OS (sucesso · pendente · erro). */
+type TomAviso = 'sucesso' | 'aviso' | 'erro';
+type AvisoOs = { tom: TomAviso; texto: string };
+
+/** Classe do box de aviso por tom — só tokens, sem cor crua. */
+const avisoClasse: Record<TomAviso, string> = {
+  sucesso: 'border-success/30 bg-success-tint text-success',
+  aviso: 'border-warning/30 bg-warning-tint text-warning',
+  erro: 'border-danger/30 bg-danger-tint text-danger',
+};
+
+/**
+ * Traduz o retorno do servidor ({ ok, status }) num tom honesto:
+ * autorizada→sucesso, rejeitada/cancelada→erro, processando/rascunho→pendente.
+ */
+function tomDoRetorno(ok: boolean, status?: string): TomAviso {
+  if (status === 'autorizada') return 'sucesso';
+  if (status === 'rejeitada' || status === 'cancelada') return 'erro';
+  if (status === 'processando' || status === 'rascunho') return 'aviso';
+  return ok ? 'sucesso' : 'aviso';
+}
+
 export default function OsComercialPage() {
   const router = useRouter();
   const [estado, setEstado] = useState<Estado>('carregando');
@@ -62,8 +86,10 @@ export default function OsComercialPage() {
   // se a camada de notas ainda não estiver disponível (sem chip, sem crash).
   const [notasPorOs, setNotasPorOs] = useState<Record<string, NotaFiscal[]>>({});
   const [emitindoId, setEmitindoId] = useState<string | null>(null);
-  // Aviso honesto por OS após tentar emitir (ex.: agregador não configurado).
-  const [avisoEmissao, setAvisoEmissao] = useState<Record<string, string>>({});
+  // Nota em consulta de status (poll) — trava só o botão da nota consultada.
+  const [consultandoNotaId, setConsultandoNotaId] = useState<string | null>(null);
+  // Aviso honesto por OS após emitir/consultar (sucesso · pendente · erro).
+  const [avisoEmissao, setAvisoEmissao] = useState<Record<string, AvisoOs>>({});
 
   // Busca as notas de cada OS para o chip de status fiscal. Degrada em silêncio
   // se a camada de notas estiver indisponível (tabela pré-migration): sem crash.
@@ -128,7 +154,7 @@ export default function OsComercialPage() {
     // MODO DEMO: a emissão fiscal é server-side com token real — não roda na
     // demo. Mostra um aviso honesto e não chama o endpoint.
     if (DEMO) {
-      setAvisoEmissao((m) => ({ ...m, [os.id]: 'Modo demonstração: emissão fiscal indisponível.' }));
+      setAvisoEmissao((m) => ({ ...m, [os.id]: { tom: 'aviso', texto: 'Modo demonstração: emissão fiscal indisponível.' } }));
       setEmitindoId(null);
       return;
     }
@@ -136,7 +162,7 @@ export default function OsComercialPage() {
       const sessao = await obterSessao();
       const token = sessao?.access_token;
       if (!token) {
-        setAvisoEmissao((m) => ({ ...m, [os.id]: 'Sessão expirada, faça login de novo.' }));
+        setAvisoEmissao((m) => ({ ...m, [os.id]: { tom: 'erro', texto: 'Sessão expirada, faça login de novo.' } }));
         return;
       }
       const resp = await fetch('/api/fiscal/emitir', {
@@ -148,20 +174,77 @@ export default function OsComercialPage() {
         body: JSON.stringify({ os_comercial_id: os.id, tipo: 'nfse' }),
       });
       const r = await resp.json();
-      // Mensagem honesta vinda do servidor (cobre sucesso e agregador ausente).
+      // Mensagem honesta vinda do servidor (cobre sucesso e agregador ausente),
+      // com o tom certo pelo status retornado (rascunho não configurado = aviso).
       setAvisoEmissao((m) => ({
         ...m,
-        [os.id]: r.message ?? 'Não foi possível emitir a nota.',
+        [os.id]: {
+          tom: tomDoRetorno(!!r.ok, typeof r.status === 'string' ? r.status : undefined),
+          texto: r.message ?? 'Não foi possível emitir a nota.',
+        },
       }));
       // O rascunho/nota foi criado no servidor: recarrega para o chip atualizar.
       await carregarNotas(oss);
     } catch {
       setAvisoEmissao((m) => ({
         ...m,
-        [os.id]: 'Falha de conexão ao emitir a nota. Tente de novo.',
+        [os.id]: { tom: 'erro', texto: 'Falha de conexão ao emitir a nota. Tente de novo.' },
       }));
     } finally {
       setEmitindoId(null);
+    }
+  }
+
+  /**
+   * Atualizar status — poll do agregador para uma nota em 'processando'. A NFS-e
+   * é assíncrona: nasce 'processando' e a prefeitura autoriza depois. Aqui só
+   * chamamos `POST /api/fiscal/consultar` com o Bearer da sessão (mesmo padrão do
+   * emitir); o servidor grava o retorno e devolve { ok, status, message }. Tom
+   * honesto por status e recarrega as notas para o chip refletir. Fail-soft.
+   */
+  async function atualizarStatus(os: OsComercialComRefs, nota: NotaFiscal) {
+    setConsultandoNotaId(nota.id);
+    setAvisoEmissao((m) => {
+      const { [os.id]: _omit, ...resto } = m;
+      void _omit;
+      return resto;
+    });
+    if (DEMO) {
+      setAvisoEmissao((m) => ({ ...m, [os.id]: { tom: 'aviso', texto: 'Modo demonstração: consulta fiscal indisponível.' } }));
+      setConsultandoNotaId(null);
+      return;
+    }
+    try {
+      const sessao = await obterSessao();
+      const token = sessao?.access_token;
+      if (!token) {
+        setAvisoEmissao((m) => ({ ...m, [os.id]: { tom: 'erro', texto: 'Sessão expirada, faça login de novo.' } }));
+        return;
+      }
+      const resp = await fetch('/api/fiscal/consultar', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + token,
+        },
+        body: JSON.stringify({ nota_id: nota.id }),
+      });
+      const r = await resp.json();
+      setAvisoEmissao((m) => ({
+        ...m,
+        [os.id]: {
+          tom: tomDoRetorno(!!r.ok, typeof r.status === 'string' ? r.status : undefined),
+          texto: r.message ?? 'Não foi possível consultar o status da nota.',
+        },
+      }));
+      await carregarNotas(oss);
+    } catch {
+      setAvisoEmissao((m) => ({
+        ...m,
+        [os.id]: { tom: 'erro', texto: 'Falha de conexão ao consultar o status. Tente de novo.' },
+      }));
+    } finally {
+      setConsultandoNotaId(null);
     }
   }
 
@@ -290,25 +373,48 @@ export default function OsComercialPage() {
                         <span className="text-fg-subtle">— sem nota</span>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => emitir(os)}
-                      disabled={emitindo}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border px-3 py-2 text-small font-medium text-fg-muted transition-colors duration-150 ease-default hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border disabled:hover:text-fg-muted"
-                    >
-                      <Receipt size={16} weight="bold" aria-hidden />
-                      {emitindo ? 'Emitindo…' : 'Emitir NFS-e'}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* NFS-e é assíncrona: nota em 'processando' ganha o poll de status. */}
+                      {nota && nota.status === 'processando' && (
+                        <button
+                          type="button"
+                          onClick={() => atualizarStatus(os, nota)}
+                          disabled={consultandoNotaId === nota.id}
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border px-3 py-2 text-small font-medium text-fg-muted transition-colors duration-150 ease-default hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border disabled:hover:text-fg-muted"
+                        >
+                          <ArrowsClockwise
+                            size={16}
+                            weight="bold"
+                            aria-hidden
+                            className={consultandoNotaId === nota.id ? 'animate-spin' : ''}
+                          />
+                          {consultandoNotaId === nota.id ? 'Consultando…' : 'Atualizar status'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => emitir(os)}
+                        disabled={emitindo}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border px-3 py-2 text-small font-medium text-fg-muted transition-colors duration-150 ease-default hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border disabled:hover:text-fg-muted"
+                      >
+                        <Receipt size={16} weight="bold" aria-hidden />
+                        {emitindo ? 'Emitindo…' : 'Emitir NFS-e'}
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Aviso honesto pós-tentativa (ex.: agregador não configurado). */}
+                  {/* Aviso honesto pós-tentativa (emitir/consultar), com tom pelo status. */}
                   {aviso && (
                     <p
-                      role="alert"
-                      className="flex items-center gap-2 rounded-control border border-warning/30 bg-warning-tint px-3 py-2 text-caption text-warning"
+                      role={aviso.tom === 'erro' ? 'alert' : 'status'}
+                      className={`flex items-center gap-2 rounded-control border px-3 py-2 text-caption ${avisoClasse[aviso.tom]}`}
                     >
-                      <WarningCircle size={15} weight="fill" aria-hidden className="shrink-0" />
-                      {aviso}
+                      {aviso.tom === 'sucesso' ? (
+                        <CheckCircle size={15} weight="fill" aria-hidden className="shrink-0" />
+                      ) : (
+                        <WarningCircle size={15} weight="fill" aria-hidden className="shrink-0" />
+                      )}
+                      {aviso.texto}
                     </p>
                   )}
                 </li>

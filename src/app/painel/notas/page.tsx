@@ -20,6 +20,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { StatusNotaChip } from '@/components/ui/status-nota-chip';
+import { ConfigFiscalCard } from '@/components/ui/config-fiscal-card';
 
 type Estado = 'carregando' | 'pronto';
 
@@ -62,6 +63,10 @@ export default function NotasFiscaisPage() {
         descricao="NFS-e e NF-e emitidas a partir das OS, com número, valor e status de autorização."
         acao={<VoltarPainel />}
       />
+
+      {/* Configuração fiscal do prestador: onde o dono preenche CNPJ, ISS, etc.
+          Colapsável no topo, carrega/salva de forma independente da lista. */}
+      <ConfigFiscalCard />
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-3">

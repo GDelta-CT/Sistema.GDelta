@@ -11,6 +11,29 @@
 /** NFS-e (serviço, municipal) ou NF-e (produto, estadual/SEFAZ). */
 export type TipoNota = 'nfse' | 'nfe';
 
+/** Ambiente de emissão: homologação (teste) ou produção (fiscal de verdade). */
+export type AmbienteFiscal = 'homologacao' | 'producao';
+
+/**
+ * Dados fiscais do PRESTADOR (a própria oficina) que a NFS-e municipal exige
+ * além do tomador. Vêm da config fiscal da oficina (public.oficinas, 0026); a
+ * emissão só é possível quando os essenciais (cnpj/inscrição/município) existem.
+ * NÃO é segredo (pode transitar no client); o token do agregador é que é.
+ */
+export type PrestadorFiscal = {
+  cnpj: string | null;
+  inscricaoMunicipal: string | null;
+  /** Código IBGE do município do prestador (7 dígitos). */
+  municipioIbge: string | null;
+  /** Item da lista de serviços LC 116/2003 (ex.: "14.01"). */
+  itemListaServico: string | null;
+  /** Código de serviço da prefeitura (código tributário do município). */
+  codigoTributarioMunicipio: string | null;
+  aliquotaIssPct: number | null;
+  issRetido: boolean;
+  ambiente: AmbienteFiscal;
+};
+
 /**
  * Ciclo de vida normalizado da nota, independente do agregador:
  *  - rascunho:    montada localmente, ainda não enviada;
@@ -28,6 +51,12 @@ export type NotaInput = {
   valor: number;
   tomador: { nome: string; documento: string | null };
   descricao?: string;
+  /**
+   * Dados fiscais do prestador (a oficina). Opcional na forma do tipo porque a
+   * OS não os conhece; a rota os carrega da config fiscal e os injeta antes de
+   * emitir. Ausência/incompletude faz o adapter falhar com mensagem clara.
+   */
+  prestador?: PrestadorFiscal;
 };
 
 /** Retorno normalizado de qualquer operação (emitir/consultar/cancelar). */
@@ -55,7 +84,7 @@ export interface AgregadorFiscal {
   /** Envia a nota para emissão. Tipicamente retorna status 'processando'. */
   emitir(input: NotaInput): Promise<NotaResultado>;
   /** Consulta o estado atual de uma nota pela referência do agregador. */
-  consultar(agregadorRef: string): Promise<NotaResultado>;
+  consultar(agregadorRef: string, ambiente?: AmbienteFiscal): Promise<NotaResultado>;
   /** Solicita o cancelamento de uma nota já autorizada. */
-  cancelar(agregadorRef: string, motivo: string): Promise<NotaResultado>;
+  cancelar(agregadorRef: string, motivo: string, ambiente?: AmbienteFiscal): Promise<NotaResultado>;
 }

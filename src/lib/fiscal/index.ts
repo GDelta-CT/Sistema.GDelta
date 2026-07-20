@@ -17,6 +17,8 @@ export type {
   NotaResultado,
   TipoNota,
   StatusNota,
+  AmbienteFiscal,
+  PrestadorFiscal,
 } from './types';
 export { FocusNfeAgregador } from './focus-nfe';
 
