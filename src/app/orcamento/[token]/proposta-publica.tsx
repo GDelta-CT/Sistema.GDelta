@@ -25,12 +25,16 @@ import {
   CalendarBlank,
   ShieldCheck,
   SealCheck,
+  Sparkle,
   Clock,
+  XCircle,
 } from '@phosphor-icons/react';
 import { BrandLogo } from '@/components/brand';
+import { DEMO } from '@/lib/demo/mode';
 import {
   buscarOrcamentoPublico,
   aprovarOrcamentoPublico,
+  recusarOrcamentoPublico,
   type PropostaPublica,
 } from '@/lib/supabase/orcamento-publico';
 
@@ -45,6 +49,8 @@ type AcaoAprovar =
   | { tipo: 'idle' }
   | { tipo: 'enviando' }
   | { tipo: 'aprovado' }
+  | { tipo: 'recusando' }
+  | { tipo: 'recusado' }
   | { tipo: 'ja_decidido'; statusAtual: PropostaPublica['status'] }
   | { tipo: 'erro'; message: string };
 
@@ -57,10 +63,33 @@ function fmtData(iso: string | null): string | null {
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
+/**
+ * Faixa de honestidade do MODO DEMO na página pública. O DemoBanner só monta no
+ * layout do painel — quem recebe este link nunca passa por lá e acharia que a
+ * proposta é real. Mesmo padrão visual do banner (tokens primary, discreta e
+ * legível); fora do demo devolve null e não ocupa espaço — 100% aditivo.
+ */
+function FaixaDemo() {
+  if (!DEMO) return null;
+  return (
+    <div
+      role="note"
+      className="mb-6 flex items-center justify-center gap-2 rounded-control border border-primary/20 bg-primary/10 px-4 py-1.5 text-caption font-medium text-primary"
+    >
+      <Sparkle size={14} weight="fill" aria-hidden className="shrink-0" />
+      <span>
+        Modo demonstração{' '}
+        <span className="text-primary/70">· proposta fictícia, nada é salvo</span>
+      </span>
+    </div>
+  );
+}
+
 /** Casca de página comum (centra o conteúdo, mobile-first) para todos os estados. */
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-8 sm:px-6 sm:py-12">
+      <FaixaDemo />
       {children}
     </main>
   );
@@ -100,6 +129,8 @@ function EstadoCentral({
 export function PropostaPublicaView({ token }: { token: string }) {
   const [estado, setEstado] = useState<Carregamento>({ fase: 'carregando' });
   const [acao, setAcao] = useState<AcaoAprovar>({ tipo: 'idle' });
+  // Recusar é decisão final: pede um segundo clique de confirmação.
+  const [confirmandoRecusa, setConfirmandoRecusa] = useState(false);
 
   const carregar = useCallback(async () => {
     setEstado({ fase: 'carregando' });
@@ -115,7 +146,33 @@ export function PropostaPublicaView({ token }: { token: string }) {
     return () => window.clearTimeout(timer);
   }, [carregar]);
 
+  async function recusar() {
+    if (!confirmandoRecusa) {
+      setConfirmandoRecusa(true);
+      return;
+    }
+    setAcao({ tipo: 'recusando' });
+    const r = await recusarOrcamentoPublico(token);
+    setConfirmandoRecusa(false);
+    if (r.status === 'success') {
+      setAcao({ tipo: 'recusado' });
+      setEstado((prev) =>
+        prev.fase === 'ok' ? { fase: 'ok', proposta: { ...prev.proposta, status: 'recusado' } } : prev
+      );
+    } else if (r.status === 'ja_decidido') {
+      setAcao({ tipo: 'ja_decidido', statusAtual: r.statusAtual });
+      setEstado((prev) =>
+        prev.fase === 'ok' ? { fase: 'ok', proposta: { ...prev.proposta, status: r.statusAtual } } : prev
+      );
+    } else if (r.status === 'nao_encontrado') {
+      setEstado({ fase: 'nao_encontrado' });
+    } else {
+      setAcao({ tipo: 'erro', message: r.message });
+    }
+  }
+
   async function aprovar() {
+    setConfirmandoRecusa(false);
     setAcao({ tipo: 'enviando' });
     const r = await aprovarOrcamentoPublico(token);
     if (r.status === 'success') {
@@ -203,7 +260,8 @@ export function PropostaPublicaView({ token }: { token: string }) {
   const { proposta } = estado;
   const emissao = fmtData(proposta.criado_em);
   const jaAprovado = proposta.status === 'aprovado' || acao.tipo === 'aprovado';
-  const recusado = proposta.status === 'recusado';
+  const recusadoAgora = acao.tipo === 'recusado';
+  const recusado = proposta.status === 'recusado' && !recusadoAgora;
 
   return (
     <Shell>
@@ -307,6 +365,20 @@ export function PropostaPublicaView({ token }: { token: string }) {
               Aprovação registrada — a oficina vai ver e dar sequência. Obrigado pela confiança.
             </p>
           </div>
+        ) : recusadoAgora ? (
+          /* O cliente ACABOU de recusar por aqui: confirmação da resposta dele
+             (diferente do estado "chegou já recusado", logo abaixo). */
+          <div
+            role="status"
+            className="flex flex-col items-center gap-2 rounded-panel border border-border bg-surface-sunken px-6 py-7 text-center"
+          >
+            <XCircle size={40} weight="fill" aria-hidden className="text-fg-subtle" />
+            <p className="font-display text-h3 text-fg">Resposta registrada</p>
+            <p className="max-w-prose text-small text-fg-muted">
+              Você recusou este orçamento. A oficina vai ver sua resposta — se mudar de ideia
+              ou quiser negociar, é só chamar no mesmo WhatsApp.
+            </p>
+          </div>
         ) : recusado || acao.tipo === 'ja_decidido' ? (
           <div
             role="status"
@@ -337,7 +409,7 @@ export function PropostaPublicaView({ token }: { token: string }) {
             <button
               type="button"
               onClick={aprovar}
-              disabled={acao.tipo === 'enviando'}
+              disabled={acao.tipo === 'enviando' || acao.tipo === 'recusando'}
               className="flex min-h-14 w-full items-center justify-center gap-2 rounded-control bg-success px-4 text-body-lg font-semibold text-on-success shadow-md transition-[background-color,box-shadow,transform] duration-150 ease-default hover:shadow-lg motion-safe:hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] disabled:opacity-60 disabled:hover:translate-y-0 disabled:active:scale-100"
             >
               <CheckCircle size={22} weight="fill" aria-hidden />
@@ -348,6 +420,35 @@ export function PropostaPublicaView({ token }: { token: string }) {
             <p className="mt-2 text-center text-caption text-fg-subtle">
               Ao aprovar, sua resposta fica registrada e a oficina dá sequência.
             </p>
+
+            {/* Recusar — o "não" também é resposta (a oficina para de esperar).
+                Decisão final: confirma em dois cliques. */}
+            <button
+              type="button"
+              onClick={recusar}
+              disabled={acao.tipo === 'enviando' || acao.tipo === 'recusando'}
+              className={`mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-control border px-4 text-small font-medium transition-colors disabled:opacity-60 ${
+                confirmandoRecusa
+                  ? 'border-danger/40 bg-danger-tint text-danger hover:border-danger/60'
+                  : 'border-border text-fg-muted hover:border-border-strong hover:text-fg'
+              }`}
+            >
+              <XCircle size={18} weight={confirmandoRecusa ? 'fill' : 'bold'} aria-hidden />
+              {acao.tipo === 'recusando'
+                ? 'Registrando…'
+                : confirmandoRecusa
+                  ? 'Confirmar recusa? Essa resposta é final'
+                  : 'Não quero este orçamento'}
+            </button>
+            {confirmandoRecusa && acao.tipo !== 'recusando' && (
+              <button
+                type="button"
+                onClick={() => setConfirmandoRecusa(false)}
+                className="mt-2 flex min-h-8 w-full items-center justify-center rounded-control text-caption font-medium text-fg-subtle transition-colors hover:text-fg"
+              >
+                Voltar — ainda estou decidindo
+              </button>
+            )}
             {acao.tipo === 'erro' && (
               <p
                 role="alert"

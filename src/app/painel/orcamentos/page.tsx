@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Plus, Trash, CheckCircle, Warning, WarningCircle, ShieldCheck, XCircle, LockKey, ClipboardText, Receipt } from '@phosphor-icons/react';
+import { ArrowLeft, Plus, Trash, CheckCircle, Warning, WarningCircle, ShieldCheck, XCircle, LockKey, ClipboardText, Receipt, Storefront } from '@phosphor-icons/react';
+import { montarLinkBuscaPecas } from '@/lib/eita-pecas';
 import { guardarSessao } from '@/lib/demo/session';
 import { DEMO } from '@/lib/demo/mode';
 import { listarClientes, criarCliente, type Cliente } from '@/lib/supabase/clientes';
@@ -11,8 +12,7 @@ import { listarVeiculos, criarVeiculo, normalizarPlaca, buscarPlacaExterna, type
 import {
   listarOrcamentos,
   listarShareTokens,
-  criarOrcamento,
-  adicionarItens,
+  criarOrcamentoComItens,
   atualizarStatus,
   calcularTotais,
   avaliarPisoMargem,
@@ -30,7 +30,7 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { MedidorLucro } from '@/components/ui/medidor-lucro';
 import { statusOrcamento, statusOs, statusMargem, type ChipTone } from '@/lib/status';
 import { useAnimatedNumber } from '@/hooks/use-animated-number';
-import { obterMargemMinimaPct, salvarMargemMinimaPct } from '@/lib/supabase/oficina-config';
+import { obterMargemMinimaPct, obterOficinaNome, salvarMargemMinimaPct } from '@/lib/supabase/oficina-config';
 
 type Estado = 'carregando' | 'pronto';
 type Linha = { tipo: TipoItem; descricao: string; quantidade: number; custo_unitario: number; venda_unitaria: number };
@@ -70,6 +70,20 @@ export default function OrcamentosPage() {
   const [shareTokens, setShareTokens] = useState<Record<string, string>>({});
   const [aprovandoId, setAprovandoId] = useState<string | null>(null);
   const [statusErro, setStatusErro] = useState<string | null>(null);
+  // Confirmação em 2 cliques para Aprovar/Recusar (mesmo padrão do "Gerar novo
+  // link" do enviar-whatsapp): a decisão é contratual e irreversível pela tela
+  // (aprovado cria a OS; recusado encerra a proposta) — o 1º clique arma a
+  // confirmação no próprio botão, o 2º executa. Clicar no outro botão rearma.
+  const [confirmandoDecisao, setConfirmandoDecisao] = useState<{ id: string; acao: 'aprovar' | 'recusar' } | null>(null);
+  // Nome da oficina — assina a mensagem de WhatsApp da proposta (fail-soft: null).
+  const [oficinaNome, setOficinaNome] = useState<string | null>(null);
+  // Aviso "o cliente decidiu pelo link": a lista é re-lida a cada 30s e no foco
+  // da janela; uma transição de status para aprovado/recusado que NÃO partiu
+  // desta tela vira o banner abaixo (sem isso, o momento mais importante do
+  // funil passava em silêncio — o dono só via recarregando na mão).
+  const [avisoCliente, setAvisoCliente] = useState<{ tom: 'sucesso' | 'neutro'; texto: string } | null>(null);
+  const prevStatusRef = useRef<Record<string, string> | null>(null);
+  const decididosLocalRef = useRef<Set<string>>(new Set());
   // "Gerar OS" (RPC gerar_os_de_orcamento, migration 0020): id em andamento +
   // aviso honesto por orçamento (sucesso, indisponível na 0020, ou erro real).
   const [gerandoId, setGerandoId] = useState<string | null>(null);
@@ -96,7 +110,10 @@ export default function OrcamentosPage() {
   const totais = calcularTotais(itens, desconto);
   // Semáforo de margem: rótulo + tom vêm da fonte única (statusMargem); a pele
   // proeminente (ícone/cores fortes/barra) é derivada do tom via MARGEM_HERO.
-  const margemSem = statusMargem(totais.margemPct);
+  // O corte do "Lucrativo" é o PISO da oficina (o mesmo rascunho que alimenta
+  // o alerta de piso logo abaixo): abaixo do piso NUNCA aparece "Lucrativo" —
+  // chip verde ao lado de alerta vermelho era a contradição do checkup.
+  const margemSem = statusMargem(totais.margemPct, margemMinimaRascunho);
   const sem = { ...margemSem, ...MARGEM_HERO[margemSem.tone] };
   // Semáforo de PISO de margem: avaliação PURA por cima da margem já calculada
   // (não recalcula nada). Acende o alerta de perigo quando cai abaixo do piso.
@@ -125,17 +142,65 @@ export default function OrcamentosPage() {
     }
   }, [sem.label]);
 
+  /**
+   * Aplica a lista de orçamentos ao estado E detecta decisões do CLIENTE:
+   * uma transição para aprovado/recusado que não partiu desta tela (não está
+   * em `decididosLocalRef`) vira o banner `avisoCliente`. A primeira carga só
+   * estabelece a linha de base (sem aviso).
+   */
+  const aplicarOrcamentos = useCallback((data: OrcamentoLinha[]) => {
+    const prev = prevStatusRef.current;
+    if (prev) {
+      let aprovadas = 0;
+      let recusadas = 0;
+      const nomes: string[] = [];
+      for (const o of data) {
+        const anterior = prev[o.id];
+        if (!anterior || anterior === o.status) continue;
+        if (decididosLocalRef.current.has(o.id)) {
+          // Transição do DONO observada: consome o id (delete pontual). Um
+          // clear() cego aqui apagava ids "em voo" quando um poll passava na
+          // janela entre o add e o commit — e a decisão do dono virava banner
+          // falso de "cliente decidiu pelo link" (achado B1 da revisão).
+          decididosLocalRef.current.delete(o.id);
+          continue;
+        }
+        if (o.status === 'aprovado') {
+          aprovadas += 1;
+          nomes.push(o.cliente?.nome ?? 'Cliente');
+        } else if (o.status === 'recusado') {
+          recusadas += 1;
+          nomes.push(o.cliente?.nome ?? 'Cliente');
+        }
+      }
+      if (aprovadas + recusadas > 0) {
+        const quem = nomes.join(', ');
+        const texto =
+          aprovadas > 0 && recusadas > 0
+            ? `Novidade pelo link: ${aprovadas} orçamento(s) aprovado(s) e ${recusadas} recusado(s) (${quem}).`
+            : aprovadas > 0
+              ? `${quem} aprovou o orçamento pelo link. Gere a OS para dar sequência.`
+              : `${quem} recusou o orçamento pelo link. Vale ligar para entender o motivo.`;
+        setAvisoCliente({ tom: aprovadas > 0 ? 'sucesso' : 'neutro', texto });
+      }
+    }
+    prevStatusRef.current = Object.fromEntries(data.map((o) => [o.id, o.status]));
+    setOrcamentos(data);
+  }, []);
+
   const carregar = useCallback(async () => {
     setErro(null);
-    const [ro, rc, rv, pisoPct] = await Promise.all([
+    const [ro, rc, rv, pisoPct, nomeOficina] = await Promise.all([
       listarOrcamentos(),
       listarClientes(),
       listarVeiculos(),
       obterMargemMinimaPct(),
+      obterOficinaNome(),
     ]);
-    if (ro.status === 'success') setOrcamentos(ro.data);
+    if (ro.status === 'success') aplicarOrcamentos(ro.data);
     else if (ro.status === 'empty') setOrcamentos([]);
     else setErro(ro.message);
+    setOficinaNome(nomeOficina);
     setClientes(rc.status === 'success' ? rc.data : []);
     setVeiculos(rv.status === 'success' ? rv.data : []);
     setMargemMinimaPct(pisoPct);
@@ -162,11 +227,47 @@ export default function OrcamentosPage() {
     // Tokens públicos (migration 0021), também em lote e fail-soft: sem a coluna
     // share_token o mapa vem vazio e o botão de WhatsApp mostra o estado honesto.
     setShareTokens(await listarShareTokens());
-  }, []);
+  }, [aplicarOrcamentos]);
+
+  /**
+   * Releitura LEVE para o aviso de decisão do cliente: só orçamentos + OS +
+   * tokens. De propósito NÃO relê clientes/veículos/piso — o refetch periódico
+   * não pode estourar o rascunho do piso que o dono estiver editando.
+   */
+  const atualizarLista = useCallback(async () => {
+    const ro = await listarOrcamentos();
+    if (ro.status === 'success') aplicarOrcamentos(ro.data);
+    else if (ro.status === 'empty') setOrcamentos([]);
+    // Falha transitória: mantém a lista atual em silêncio (o polling tenta de novo).
+    try {
+      const ros = await listarOsComercial();
+      if (ros.status === 'success') {
+        const mapa: Record<string, OsComercial> = {};
+        for (const os of ros.data) mapa[os.orcamento_id] = os;
+        setOsPorOrcamento(mapa);
+      }
+    } catch {
+      // silencioso: chip de OS fica como está até a próxima releitura
+    }
+    setShareTokens(await listarShareTokens());
+  }, [aplicarOrcamentos]);
 
   useEffect(() => {
     guardarSessao(router, () => carregar());
   }, [router, carregar]);
+
+  // Notificação de decisão do cliente: relê a lista a cada 30s e quando a
+  // janela recupera o foco (o dono volta do WhatsApp → resposta na hora).
+  useEffect(() => {
+    if (DEMO) return; // demo: dataset imutável, nada a observar
+    const intervalo = window.setInterval(() => void atualizarLista(), 30_000);
+    const aoFocar = () => void atualizarLista();
+    window.addEventListener('focus', aoFocar);
+    return () => {
+      window.clearInterval(intervalo);
+      window.removeEventListener('focus', aoFocar);
+    };
+  }, [atualizarLista]);
 
   function setLinha(i: number, patch: Partial<Linha>) {
     setItens((arr) => arr.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
@@ -183,16 +284,16 @@ export default function OrcamentosPage() {
     }
     setSalvando(true);
     setFormErro(null);
-    const oc = await criarOrcamento({ cliente_id: clienteId || null, veiculo_id: veiculoId || null, desconto });
-    if (oc.status !== 'success') {
-      setSalvando(false);
-      setFormErro(oc.status === 'error' ? oc.message : 'Não foi possível criar.');
-      return;
-    }
-    const it = await adicionarItens(oc.data.id, itensValidos);
+    // Salvamento ATÔMICO (RPC da migration 0031): cabeçalho + itens na mesma
+    // transação — sem orçamento vazio de R$ 0 quando os itens falham, sem
+    // duplicar no retry. Fail-soft: sem a 0031, a lib cai no caminho antigo.
+    const oc = await criarOrcamentoComItens(
+      { cliente_id: clienteId || null, veiculo_id: veiculoId || null, desconto },
+      itensValidos
+    );
     setSalvando(false);
-    if (it.status !== 'success') {
-      setFormErro(it.status === 'error' ? it.message : 'Itens não salvos.');
+    if (oc.status !== 'success') {
+      setFormErro(oc.status === 'error' ? oc.message : 'Não foi possível criar.');
       return;
     }
     setClienteId('');
@@ -229,8 +330,13 @@ export default function OrcamentosPage() {
     setAprovandoId(id);
     setStatusErro(null);
     try {
+      // Marca ANTES do await (otimista): um tick do polling que observe a linha
+      // já commitada entre o commit e a continuação pós-await não pode
+      // classificar a decisão do DONO como "cliente decidiu pelo link".
+      decididosLocalRef.current.add(id);
       const r = await atualizarStatus(id, 'aprovado');
       if (r.status !== 'success') {
+        decididosLocalRef.current.delete(id);
         setStatusErro(r.status === 'error' ? r.message : 'Não foi possível aprovar.');
         return;
       }
@@ -248,8 +354,11 @@ export default function OrcamentosPage() {
     setAprovandoId(id);
     setStatusErro(null);
     try {
+      // Otimista, mesma razão do aprovar: fecha a janela do polling concorrente.
+      decididosLocalRef.current.add(id);
       const r = await atualizarStatus(id, 'recusado');
       if (r.status !== 'success') {
+        decididosLocalRef.current.delete(id);
         setStatusErro(r.status === 'error' ? r.message : 'Não foi possível recusar.');
         return;
       }
@@ -291,6 +400,18 @@ export default function OrcamentosPage() {
     } finally {
       setGerandoId(null);
     }
+  }
+
+  // 1º clique arma a confirmação no botão ("Confirmar…?"); o 2º clique na MESMA
+  // ação executa de fato. Clicar na outra ação (ou em outra linha) rearma para
+  // ela — nunca executa nada sem o clique de confirmação correspondente.
+  function decidir(id: string, acao: 'aprovar' | 'recusar') {
+    if (confirmandoDecisao?.id === id && confirmandoDecisao.acao === acao) {
+      setConfirmandoDecisao(null);
+      void (acao === 'aprovar' ? aprovar(id) : recusar(id));
+      return;
+    }
+    setConfirmandoDecisao({ id, acao });
   }
 
   // Cria o cliente com SÓ o nome (telefone/documento ficam pra depois, sem
@@ -476,19 +597,41 @@ export default function OrcamentosPage() {
                   <span className="col-span-2 text-right">Custo un.</span>
                   <span className="col-span-2 text-right">Venda un.</span>
                 </div>
-                {itens.map((l, i) => (
-                  <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-12">
-                    <select value={l.tipo} onChange={(e) => setLinha(i, { tipo: e.target.value as TipoItem })} className={`${inp} col-span-2 sm:col-span-3`} aria-label="Tipo do item">
-                      {TIPOS_ITEM.map((t) => (
-                        <option key={t.id} value={t.id}>{t.nome}</option>
-                      ))}
-                    </select>
-                    <input value={l.descricao} onChange={(e) => setLinha(i, { descricao: e.target.value })} placeholder="Descrição" className={`${inp} col-span-2 sm:col-span-4`} aria-label="Descrição" />
-                    <input type="number" min="0" step="0.5" value={l.quantidade} onChange={(e) => setLinha(i, { quantidade: Number(e.target.value) || 0 })} className={`${inp} text-right font-numeric sm:col-span-1`} aria-label="Quantidade" />
-                    <input type="number" min="0" step="0.01" value={l.custo_unitario} onChange={(e) => setLinha(i, { custo_unitario: Number(e.target.value) || 0 })} className={`${inp} text-right font-numeric sm:col-span-2`} aria-label="Custo unitário" />
-                    <input type="number" min="0" step="0.01" value={l.venda_unitaria} onChange={(e) => setLinha(i, { venda_unitaria: Number(e.target.value) || 0 })} className={`${inp} text-right font-numeric sm:col-span-2`} aria-label="Venda unitária" />
-                  </div>
-                ))}
+                {itens.map((l, i) => {
+                  // Integração Eita Peças v0 (espec integracao-pecas-espec-v0-v2):
+                  // item tipo Peça com descrição → deep-link de busca no
+                  // marketplace. O orçamentista compara nova original × nova
+                  // paralela × usada de desmanche e volta com o custo real.
+                  const linkPecas = l.tipo === 'peca' ? montarLinkBuscaPecas(l.descricao) : null;
+                  return (
+                    <div key={i}>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-12">
+                        <select value={l.tipo} onChange={(e) => setLinha(i, { tipo: e.target.value as TipoItem })} className={`${inp} col-span-2 sm:col-span-3`} aria-label="Tipo do item">
+                          {TIPOS_ITEM.map((t) => (
+                            <option key={t.id} value={t.id}>{t.nome}</option>
+                          ))}
+                        </select>
+                        <input value={l.descricao} onChange={(e) => setLinha(i, { descricao: e.target.value })} placeholder="Descrição" className={`${inp} col-span-2 sm:col-span-4`} aria-label="Descrição" />
+                        <input type="number" min="0" step="0.5" value={l.quantidade} onChange={(e) => setLinha(i, { quantidade: Number(e.target.value) || 0 })} className={`${inp} text-right font-numeric sm:col-span-1`} aria-label="Quantidade" />
+                        <input type="number" min="0" step="0.01" value={l.custo_unitario} onChange={(e) => setLinha(i, { custo_unitario: Number(e.target.value) || 0 })} className={`${inp} text-right font-numeric sm:col-span-2`} aria-label="Custo unitário" />
+                        <input type="number" min="0" step="0.01" value={l.venda_unitaria} onChange={(e) => setLinha(i, { venda_unitaria: Number(e.target.value) || 0 })} className={`${inp} text-right font-numeric sm:col-span-2`} aria-label="Venda unitária" />
+                      </div>
+                      {linkPecas && (
+                        <div className="mt-1 flex justify-end">
+                          <a
+                            href={linkPecas}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-8 items-center gap-1.5 rounded-control px-2 py-1 text-caption font-medium text-primary transition-colors hover:bg-surface-sunken"
+                          >
+                            <Storefront size={14} weight="fill" aria-hidden />
+                            Buscar no Eita Peças
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <div className="mt-3 flex items-center justify-between">
                 <button type="button" onClick={addLinha} className="inline-flex items-center gap-1.5 rounded-control px-2 py-1.5 text-small font-medium text-primary transition-colors hover:bg-surface-sunken">
@@ -635,6 +778,31 @@ export default function OrcamentosPage() {
             {statusErro}
           </p>
         )}
+        {/* Decisão do CLIENTE pelo link (detectada pelo refetch periódico/foco). */}
+        {avisoCliente && (
+          <div
+            role="status"
+            className={`mb-3 flex flex-wrap items-center gap-2 rounded-control border px-3 py-2.5 text-small ${
+              avisoCliente.tom === 'sucesso'
+                ? 'border-success/40 bg-success-tint text-fg'
+                : 'border-border bg-surface-sunken text-fg-muted'
+            }`}
+          >
+            {avisoCliente.tom === 'sucesso' ? (
+              <CheckCircle size={16} weight="fill" aria-hidden className="shrink-0 text-success" />
+            ) : (
+              <XCircle size={16} weight="fill" aria-hidden className="shrink-0 text-fg-subtle" />
+            )}
+            <span>{avisoCliente.texto}</span>
+            <button
+              type="button"
+              onClick={() => setAvisoCliente(null)}
+              className="ml-auto inline-flex min-h-8 items-center rounded-control border border-border px-2.5 py-1 text-caption font-medium text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
+            >
+              Fechar
+            </button>
+          </div>
+        )}
         {orcamentos.length === 0 ? (
           !erro && (
             <EmptyState
@@ -646,13 +814,22 @@ export default function OrcamentosPage() {
         ) : (
           <ul className="space-y-2">
             {orcamentos.map((o) => {
-              const venda = o.itens.reduce((a, x) => a + Number(x.total_venda), 0) - Number(o.desconto);
+              // Venda NUNCA negativa na exibição: desconto maior que os itens
+              // clampa em zero — a MESMA regra do cálculo ao vivo
+              // (calcularTotais), que já fazia Math.max(0, bruto - desconto).
+              // Sem o clamp a lista imprimia "-R$ …" (checkup 2026-07-21).
+              const venda = Math.max(0, o.itens.reduce((a, x) => a + Number(x.total_venda), 0) - Number(o.desconto));
               const margem = o.itens.reduce((a, x) => a + Number(x.margem), 0) - Number(o.desconto);
               const pct = venda > 0 ? (margem / venda) * 100 : 0;
               // Semáforo de margem da linha: rótulo + tom da fonte única (statusMargem)
               // num StatusChip (ícone+label) — a cor nunca é o único portador.
-              const m = statusMargem(pct);
+              // O corte é o piso SALVO da oficina (margemMinimaPct), não o
+              // rascunho em edição: a lista reflete a política vigente.
+              const m = statusMargem(pct, margemMinimaPct);
               const aprovado = o.status === 'aprovado';
+              // Estado da confirmação em 2 cliques desta linha (por ação).
+              const confirmandoAprovar = confirmandoDecisao?.id === o.id && confirmandoDecisao.acao === 'aprovar';
+              const confirmandoRecusar = confirmandoDecisao?.id === o.id && confirmandoDecisao.acao === 'recusar';
               const statusOrc = statusOrcamento(o.status);
               const os = osPorOrcamento[o.id];
               const shareToken = shareTokens[o.id];
@@ -693,23 +870,37 @@ export default function OrcamentosPage() {
                           Recusar encerra a proposta sem virar contrato (decisão 6). */}
                       {!aprovado && o.status !== 'recusado' && (
                         <>
+                          {/* Confirmação em 2 cliques (padrão do "Gerar novo
+                              link"): 1º clique arma no próprio botão, 2º executa. */}
                           <button
                             type="button"
-                            onClick={() => recusar(o.id)}
+                            onClick={() => decidir(o.id, 'recusar')}
                             disabled={aprovandoId === o.id}
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border px-3 py-2 text-small font-medium text-fg-muted transition-colors hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-60"
+                            className={`inline-flex min-h-11 items-center gap-1.5 rounded-control border px-3 py-2 text-small font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                              confirmandoRecusar
+                                ? 'border-danger text-danger hover:border-danger hover:text-danger'
+                                : 'border-border text-fg-muted hover:border-danger hover:text-danger'
+                            }`}
                           >
                             <XCircle size={16} weight="bold" aria-hidden />
-                            Recusar
+                            {confirmandoRecusar ? 'Confirmar? Encerra a proposta' : 'Recusar'}
                           </button>
                           <button
                             type="button"
-                            onClick={() => aprovar(o.id)}
+                            onClick={() => decidir(o.id, 'aprovar')}
                             disabled={aprovandoId === o.id}
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border px-3 py-2 text-small font-medium text-fg-muted transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                            className={`inline-flex min-h-11 items-center gap-1.5 rounded-control border px-3 py-2 text-small font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                              confirmandoAprovar
+                                ? 'border-warning text-warning hover:border-warning hover:text-warning'
+                                : 'border-border text-fg-muted hover:border-primary hover:text-primary'
+                            }`}
                           >
                             <CheckCircle size={16} weight="bold" aria-hidden />
-                            {aprovandoId === o.id ? 'Aprovando…' : 'Aprovar'}
+                            {aprovandoId === o.id
+                              ? 'Aprovando…'
+                              : confirmandoAprovar
+                                ? 'Confirmar? Aprovado vira contrato'
+                                : 'Aprovar'}
                           </button>
                         </>
                       )}
@@ -730,9 +921,23 @@ export default function OrcamentosPage() {
                   {o.status !== 'recusado' && (
                     <div className="mt-3 border-t border-border pt-3">
                       <EnviarWhatsApp
+                        orcamentoId={o.id}
+                        status={o.status}
                         shareToken={shareToken}
                         telefoneCliente={clienteDaLinha?.telefone ?? null}
                         clienteNome={o.cliente?.nome ?? clienteDaLinha?.nome ?? null}
+                        oficinaNome={oficinaNome}
+                        onEnviado={() => {
+                          // Reflete a promoção rascunho→enviado sem refetch e
+                          // atualiza a linha de base do aviso (não é decisão).
+                          setOrcamentos((prev) =>
+                            prev.map((x) => (x.id === o.id ? { ...x, status: 'enviado' as const } : x))
+                          );
+                          if (prevStatusRef.current) prevStatusRef.current[o.id] = 'enviado';
+                        }}
+                        onNovoLink={(novoToken) =>
+                          setShareTokens((prev) => ({ ...prev, [o.id]: novoToken }))
+                        }
                       />
                     </div>
                   )}

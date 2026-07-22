@@ -12,11 +12,17 @@
  *   - CSP (custo de peças aplicadas + tintas/insumos)
  *   - Lucro Bruto + Margem Bruta
  *
- * As linhas que dependem de tabelas AINDA NÃO aplicadas no TEST — Deduções
- * (ISS), Mão-de-obra direta (folha), Despesas Operacionais, IRPJ+CSLL — voltam
- * com `valor: null` e `aguardandoDados: true`: um estado HONESTO, nunca um erro.
- * Sem essas linhas, os subtotais a jusante (Receita Líquida, EBITDA, Resultado)
- * também ficam aguardando — não inventamos número.
+ * DESPESAS OPERACIONAIS são AO VIVO: lidas da view v_dre_despesas (0019) com o
+ * mesmo recorte de período (fixas = admin fixas; variáveis = variáveis). O
+ * PERÍODO (Este mês / Mês passado / 90 dias / Tudo) vem de @/lib/periodo e
+ * recorta receita (pela data-âncora da OS — ver lerMargem) e despesas (pela
+ * competência mensal).
+ *
+ * As linhas que dependem de fontes ainda inexistentes — Deduções (ISS),
+ * Mão-de-obra direta (folha), IRPJ+CSLL — voltam com `valor: null` e
+ * `aguardandoDados: true`: um estado HONESTO, nunca um erro. Sem essas linhas,
+ * os subtotais a jusante (Receita Líquida, EBITDA, Resultado) também ficam
+ * aguardando — não inventamos número.
  *
  * FAIL-SOFT TOTAL (igual ./kpis.ts, ./tinta.ts e ./patio.ts): este módulo NUNCA
  * lança. A leitura é feita dentro de try/catch e, em qualquer falha (view
@@ -34,6 +40,7 @@
 
 import { getSupabase } from './client';
 import { DEMO } from '@/lib/demo/mode';
+import { intervaloDoPeriodo, inicioDoMes, dataLocalDoTimestamp, type Periodo } from '@/lib/periodo';
 
 /* ─────────────────────────── Premissas (defaults) ────────────────────────── */
 
@@ -213,6 +220,8 @@ type QueryResult<T> = { data: T | null; error: { message: string } | null };
  * − custo_total. Valores podem vir como string do PostgREST → sempre `Number()`.
  */
 type MargemDreLinha = {
+  /** Id da OS na view (`os_id`) — usado só para cruzar a data-âncora do período. */
+  os_id: string | null;
   status: string;
   valor: number;
   custo_itens: number;
@@ -220,18 +229,109 @@ type MargemDreLinha = {
   margem_real: number;
 };
 
-/** Lê a margem real por OS (view financeira) — fail-soft (retorna []). */
-async function lerMargem(): Promise<MargemDreLinha[]> {
+/**
+ * Lê a margem real por OS (view financeira) — fail-soft (retorna []).
+ *
+ * RECORTE DE PERÍODO — decisão documentada: a view `v_os_margem_real` (0016)
+ * NÃO expõe coluna de data (só status/valores/os_id), então o filtro por
+ * período é resolvido com uma SEGUNDA leitura em `os_comercial` (0009), que
+ * expõe as datas reais. A DATA-ÂNCORA da receita reconhecida é
+ * `data_entrega_real` quando existir (o serviço saiu de fato) e, no fallback,
+ * `data_aprovacao` (OS `concluida` ainda sem entrega registrada não tem outra
+ * data de conclusão na tabela — usar a aprovação é o mais próximo do fato
+ * gerador que existe hoje, e fica documentado aqui). O cruzamento é por
+ * `os_id` no app: sem migration nova, sem depender de FK inferida em view.
+ */
+async function lerMargem(periodo: Periodo): Promise<MargemDreLinha[]> {
   try {
     const { data, error } = (await withTimeout(
       getSupabase()
         .from('v_os_margem_real')
-        .select('status, valor, custo_itens, custo_material, margem_real')
+        .select('os_id, status, valor, custo_itens, custo_material, margem_real')
     )) as QueryResult<MargemDreLinha[]>;
     if (error || !data) return [];
-    return data;
+    if (periodo === 'tudo') return data;
+
+    // Datas-âncora das OS (leitura leve: id + as duas datas candidatas).
+    const { de, ate } = intervaloDoPeriodo(periodo);
+    const { data: datas, error: erroDatas } = (await withTimeout(
+      getSupabase().from('os_comercial').select('id, data_aprovacao, data_entrega_real')
+    )) as QueryResult<{ id: string; data_aprovacao: string | null; data_entrega_real: string | null }[]>;
+    // Sem as datas não dá para recortar com verdade: devolver tudo rotulado de
+    // "este mês" mentiria o período — degrada para vazio (aguardando dados).
+    if (erroDatas || !datas) return [];
+
+    const ancoraPorOs = new Map<string, string>();
+    for (const d of datas) {
+      // timestamptz vem em ISO/UTC; converter para a DATA LOCAL da oficina
+      // (UTC-3) antes de comparar com o período — que também é local. Um
+      // slice(0,10) cru usaria o calendário UTC e uma OS entregue às 22h do
+      // dia 31 migraria de mês.
+      const bruto = d.data_entrega_real ?? d.data_aprovacao ?? '';
+      const ancora = bruto ? dataLocalDoTimestamp(bruto) : '';
+      if (ancora) ancoraPorOs.set(d.id, ancora);
+    }
+    return data.filter((m) => {
+      const ancora = m.os_id ? ancoraPorOs.get(m.os_id) : undefined;
+      if (!ancora) return false;
+      return (de === null || ancora >= de) && (ate === null || ancora <= ate);
+    });
   } catch {
     return [];
+  }
+}
+
+/* ───────────────────── Despesas do período (v_dre_despesas) ─────────────────── */
+
+/**
+ * Linha da view `v_dre_despesas` (0019): despesas agregadas por mês de
+ * COMPETÊNCIA × tipo × categoria. Numéricos podem vir como string → `Number()`.
+ */
+type DespesaDreLinha = {
+  competencia_mes: string;
+  tipo: string;
+  total: number | string;
+};
+
+/**
+ * Totais de despesas do período para a DRE. `disponivel: false` = fonte ainda
+ * indisponível (view/tabela da 0019 ausente, erro, timeout) → as linhas de
+ * despesas seguem "aguardando dados". `disponivel: true` com totais zerados =
+ * vazio REAL (sem despesas no período) — linha viva com R$ 0, honesta.
+ */
+type DespesasDre = { disponivel: boolean; totalFixa: number; totalVariavel: number };
+
+const DESPESAS_DRE_INDISPONIVEL: DespesasDre = { disponivel: false, totalFixa: 0, totalVariavel: 0 };
+
+/**
+ * Lê a view `v_dre_despesas` com recorte de período — fail-soft. A view agrega
+ * por MÊS de competência (granularidade natural da DRE): o filtro compara o
+ * bucket `competencia_mes` com os meses das pontas do intervalo. Para
+ * `ultimos_90`, entram os meses que tocam a janela (a DRE é por competência
+ * mensal — recortar dia a dia quebraria o bucket da view).
+ */
+async function lerDespesasDre(periodo: Periodo): Promise<DespesasDre> {
+  try {
+    let q = getSupabase().from('v_dre_despesas').select('competencia_mes, tipo, total');
+    if (periodo !== 'tudo') {
+      const { de, ate } = intervaloDoPeriodo(periodo);
+      if (de) q = q.gte('competencia_mes', inicioDoMes(de));
+      if (ate) q = q.lte('competencia_mes', inicioDoMes(ate));
+    }
+    const { data, error } = (await withTimeout(q)) as QueryResult<DespesaDreLinha[]>;
+    if (error) return DESPESAS_DRE_INDISPONIVEL;
+    const linhas = data ?? [];
+    let totalFixa = 0;
+    let totalVariavel = 0;
+    for (const l of linhas) {
+      const v = Number(l.total);
+      const valor = Number.isFinite(v) ? v : 0;
+      if (l.tipo === 'fixa') totalFixa += valor;
+      else totalVariavel += valor;
+    }
+    return { disponivel: true, totalFixa, totalVariavel };
+  } catch {
+    return DESPESAS_DRE_INDISPONIVEL;
   }
 }
 
@@ -280,12 +380,17 @@ const NOTA_TABELA_FALTA = 'Aguardando a tabela correspondente no ambiente — pr
  *    ficam aguardando o desmembramento, mas o TOTAL bruto é real.
  *  - CSP: peças = soma `custo_itens`; tintas/insumos = soma `custo_material`
  *    (ambos AO VIVO). Mão-de-obra direta (folha) aguarda RH.
+ *  - DESPESAS OPERACIONAIS agora são REAIS: vêm da view v_dre_despesas (0019)
+ *    já recortadas pelo período. Admin fixas = tipo 'fixa'; variáveis = tipo
+ *    'variavel'. O recorte "comerciais" segue aguardando: a tabela só separa
+ *    fixa × variável, e o TOTAL já inclui tudo — somar categoria por texto
+ *    livre duplicaria valor.
  *  - Como Deduções (ISS) e Mão-de-obra ainda não existem, RECEITA LÍQUIDA, CSP
  *    total e tudo a jusante (Lucro Bruto líquido de folha, EBITDA, Resultado)
  *    seguem aguardando — não fabricamos subtotal sobre buraco. O LUCRO BRUTO
  *    PARCIAL (receita − peças − tintas) é exibido como medida ao vivo honesta.
  */
-function montarDre(margem: MargemDreLinha[]): Dre {
+function montarDre(margem: MargemDreLinha[], despesas: DespesasDre): Dre {
   // Só receita reconhecida (OS concluídas/entregues) — exclui aberta/em_producao
   // (receita ainda não realizada) e cancelada. A view já remove cancelada no SQL,
   // mas o filtro aqui é a fonte da verdade contábil da tela.
@@ -365,17 +470,41 @@ function montarDre(margem: MargemDreLinha[]): Dre {
         )
       : linhaAguardando('lucro_bruto', 'Depende de receita e custos diretos — aprove e produza para medir.'),
 
-    // ── Despesas Operacionais ─────────────────────────────────────────────
+    // ── Despesas Operacionais (AO VIVO via v_dre_despesas, por período) ───
+    despesas.disponivel
+      ? linhaViva(
+          'despesas_operacionais',
+          despesas.totalFixa + despesas.totalVariavel,
+          baseAv,
+          despesas.totalFixa + despesas.totalVariavel > 0
+            ? 'Despesas do módulo Despesas, por competência, no período selecionado.'
+            : 'Sem despesas lançadas no período — lance no módulo Despesas e a linha preenche sozinha.'
+        )
+      : linhaAguardando(
+          'despesas_operacionais',
+          'Admin fixas, variáveis e comerciais vêm do módulo Despesas. ' + NOTA_TABELA_FALTA
+        ),
+    despesas.disponivel
+      ? linhaViva('despesas_admin_fixas', despesas.totalFixa, baseAv)
+      : linhaAguardando('despesas_admin_fixas', 'Despesas fixas mensais. ' + NOTA_TABELA_FALTA),
+    despesas.disponivel
+      ? linhaViva('despesas_variaveis', despesas.totalVariavel, baseAv)
+      : linhaAguardando('despesas_variaveis', 'Despesas variáveis (caixa). ' + NOTA_TABELA_FALTA),
+    // "Comerciais" segue aguardando MESMO com a fonte ligada: a tabela separa
+    // só fixa × variável e o total acima JÁ inclui tudo — somar por categoria
+    // de texto livre contaria o mesmo gasto duas vezes.
     linhaAguardando(
-      'despesas_operacionais',
-      'Admin fixas, variáveis e comerciais vêm do módulo Despesas. ' + NOTA_TABELA_FALTA
+      'despesas_comerciais',
+      'O total acima já inclui todas as despesas; o recorte comercial aguarda uma marcação própria (hoje só fixa × variável).'
     ),
-    linhaAguardando('despesas_admin_fixas', 'Despesas fixas mensais. ' + NOTA_TABELA_FALTA),
-    linhaAguardando('despesas_variaveis', 'Despesas variáveis (caixa). ' + NOTA_TABELA_FALTA),
-    linhaAguardando('despesas_comerciais', 'Despesas comerciais. ' + NOTA_TABELA_FALTA),
 
     // ── EBITDA ────────────────────────────────────────────────────────────
-    linhaAguardando('ebitda', 'Depende das despesas operacionais e do lucro bruto fechado.'),
+    linhaAguardando(
+      'ebitda',
+      despesas.disponivel
+        ? 'As despesas já são reais; o EBITDA fecha quando o lucro bruto fechar (mão-de-obra direta da folha).'
+        : 'Depende das despesas operacionais e do lucro bruto fechado.'
+    ),
 
     // ── Resultado antes dos impostos ──────────────────────────────────────
     linhaAguardando(
@@ -420,7 +549,9 @@ function montarDre(margem: MargemDreLinha[]): Dre {
       valor: null,
       unidade: 'moeda',
       aguardandoDados: true,
-      nota: 'Exige despesas fixas e margem de contribuição (Despesas + folha). ' + NOTA_TABELA_FALTA,
+      nota: despesas.disponivel
+        ? 'As despesas fixas já são reais; falta a margem de contribuição fechar (mão-de-obra direta da folha).'
+        : 'Exige despesas fixas e margem de contribuição (Despesas + folha). ' + NOTA_TABELA_FALTA,
     },
   ];
 
@@ -428,21 +559,24 @@ function montarDre(margem: MargemDreLinha[]): Dre {
 }
 
 /**
- * Carrega a DRE inteira, derivada da fonte JÁ existente (v_os_margem_real).
- * FAIL-SOFT TOTAL: jamais lança; a leitura degrada para vazio. As linhas sem
- * fonte disponível sem migrations no TEST voltam com `aguardandoDados: true`.
+ * Carrega a DRE do PERÍODO selecionado (default: mês atual), derivada das
+ * fontes JÁ existentes (v_os_margem_real + v_dre_despesas). FAIL-SOFT TOTAL:
+ * jamais lança; a leitura degrada para vazio. As linhas sem fonte disponível
+ * sem migrations no TEST voltam com `aguardandoDados: true`.
  *
  * Sempre devolve a estrutura contábil completa, na ordem da planilha, para a
  * tela renderizar em qualquer cenário (banco vazio, sem token, view ausente).
  */
-export async function carregarDre(): Promise<Dre> {
-  // MODO DEMO: DRE completa (todas as linhas vivas) do dataset fictício.
+export async function carregarDre(periodo: Periodo = 'mes_atual'): Promise<Dre> {
+  // MODO DEMO: DRE completa (todas as linhas vivas) do dataset fictício. O
+  // dataset é um retrato único, sem série temporal — o período não recorta
+  // nada aqui (a tela demo mostra o mesmo retrato em qualquer pill).
   if (DEMO) {
     const { DRE_DEMO } = await import('@/lib/demo/dataset');
     return DRE_DEMO;
   }
-  const margem = await lerMargem();
-  return montarDre(margem);
+  const [margem, despesas] = await Promise.all([lerMargem(periodo), lerDespesasDre(periodo)]);
+  return montarDre(margem, despesas);
 }
 
 /** Ordem canônica das linhas na tela (espelha a aba 📑 DRE da planilha). */

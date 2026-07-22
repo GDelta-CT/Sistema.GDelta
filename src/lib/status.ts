@@ -66,18 +66,26 @@ export function statusOs(status: StatusOs): ChipAppearance {
 /* ── Margem (semáforo) ─────────────────────────────────────────────────── */
 
 /**
- * Semáforo de margem por faixa de percentual:
- *  - `< 0`   → Prejuízo  (danger)
- *  - `< 20`  → Atenção   (warning)
- *  - `>= 20` → Lucrativo (success)
+ * Semáforo de margem por faixa de percentual, com o corte de "Lucrativo"
+ * definido pelo PISO da oficina (em pontos percentuais):
+ *  - `< 0`       → Prejuízo  (danger)
+ *  - `< pisoPct` → Atenção   (warning)
+ *  - `>= pisoPct`→ Lucrativo (success)
+ *
+ * REGRA DE NEGÓCIO: abaixo do piso configurado NUNCA pode aparecer
+ * "Lucrativo" — antes o corte era fixo em 20% e, com um piso de 30%, uma
+ * margem de 25% mostrava chip verde "Lucrativo" AO LADO do alerta vermelho de
+ * piso (contradição). Quem conhece o piso do tenant (ex.: a tela de
+ * orçamentos, via `obterMargemMinimaPct`) DEVE passá-lo aqui; o default 20
+ * preserva o comportamento dos consumidores que não têm o piso à mão
+ * (financeiro, DRE).
  *
  * Recebe o percentual já calculado (ex.: `totais.margemPct`). É função, e não
- * mapa, porque a entrada é contínua — as mesmas faixas do semáforo inline da
- * tela de orçamentos.
+ * mapa, porque a entrada é contínua.
  */
-export function statusMargem(margemPct: number): ChipAppearance {
+export function statusMargem(margemPct: number, pisoPct = 20): ChipAppearance {
   if (margemPct < 0) return { label: 'Prejuízo', tone: 'danger' };
-  if (margemPct < 20) return { label: 'Atenção', tone: 'warning' };
+  if (margemPct < pisoPct) return { label: 'Atenção', tone: 'warning' };
   return { label: 'Lucrativo', tone: 'success' };
 }
 

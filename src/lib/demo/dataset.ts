@@ -449,7 +449,9 @@ function osBase(
     valor_orcamento: o.valor,
     status: o.status,
     os_ref: null,
-    totem_sync_status: 'confirmada',
+    // 'pendente' = default do banco (migration 0009), o estado neutro "sem
+    // sync": a integração com o Totem não existe ainda e a demo não a simula.
+    totem_sync_status: 'pendente',
     data_aprovacao: tsRel(o.diasAprov),
     prazo_entrega: o.prazo === null ? null : dataRel(o.prazo),
     data_entrega_real: o.entrega === null ? null : tsRel(o.entrega),
@@ -586,27 +588,38 @@ export const DRE_DEMO: Dre = {
 
 /* ═══════════════════════════════ PIPELINE COMERCIAL ══════════════════════ */
 /**
- * Pipeline com conversão 68% e ticket médio R$ 12.400 (alvos). Funil e canais
- * coerentes com os orçamentos acima. Construído manualmente para casar os
- * números-herói exatamente (a tela só formata).
+ * Pipeline DERIVADO dos ORCAMENTOS_DEMO acima com a MESMA regra da produção
+ * (`carregarPipeline` em @/lib/supabase/comercial.ts): valor do orçamento =
+ * soma dos `total_venda` dos itens − desconto; canal = `tipo` do cliente.
+ * Os literais abaixo são essa conta fechada à mão — se mexer nos orçamentos,
+ * refaça a soma. Coerência que precisa bater (um investidor confere):
+ *  - conversão 75% = 6 aprovados ÷ 8 decididos (aprovado + recusado);
+ *  - ticket R$ 5.230 = R$ 31.380 ÷ 6 aprovados (exato);
+ *  - funil "aprovado" (31.380) = valorAprovado geral = soma dos canais
+ *    (20.220 + 7.460 + 3.700);
+ *  - quantidades do funil somam o total (1 + 3 + 6 + 2 = 12), idem canais
+ *    (4 + 7 + 1 = 12).
  */
 const FUNIL_DEMO: EtapaFunil[] = [
-  { status: 'rascunho', quantidade: 1, valor: 2250 },
-  { status: 'enviado', quantidade: 3, valor: 18890 },
-  { status: 'aprovado', quantidade: 6, valor: 32500 },
-  { status: 'recusado', quantidade: 2, valor: 0 },
+  { status: 'rascunho', quantidade: 1, valor: 2750 },  // orc-10
+  { status: 'enviado', quantidade: 3, valor: 14290 },  // 5.900 + 4.110 + 4.280
+  { status: 'aprovado', quantidade: 6, valor: 31380 }, // 5.570+7.450+3.000+7.200+3.700+4.460
+  { status: 'recusado', quantidade: 2, valor: 8900 },  // 6.000 + 2.900
 ];
 
 const CANAIS_DEMO: RecorteCanal[] = [
   {
-    canal: 'seguradora', total: 5, decididos: 3, aprovados: 3,
-    conversaoPct: 100, valorAprovado: 16980, ticketMedio: 5660,
+    // orc-01, orc-02, orc-04 aprovados + orc-09 enviado (Porto, Bradesco, Tokio).
+    canal: 'seguradora', total: 4, decididos: 3, aprovados: 3,
+    conversaoPct: 100, valorAprovado: 20220, ticketMedio: 6740,
   },
   {
-    canal: 'particular', total: 5, decididos: 4, aprovados: 2,
-    conversaoPct: 50, valorAprovado: 7900, ticketMedio: 3950,
+    // orc-03/06 aprovados, orc-11/12 recusados, orc-07/08 enviados, orc-10 rascunho.
+    canal: 'particular', total: 7, decididos: 4, aprovados: 2,
+    conversaoPct: 50, valorAprovado: 7460, ticketMedio: 3730,
   },
   {
+    // orc-05 (Unimed Frota).
     canal: 'cooperativa', total: 1, decididos: 1, aprovados: 1,
     conversaoPct: 100, valorAprovado: 3700, ticketMedio: 3700,
   },
@@ -619,9 +632,9 @@ export const PIPELINE_DEMO: PipelineComercial = {
   aprovados: 6,
   recusados: 2,
   emAberto: 4,
-  conversaoPct: 68,
-  ticketMedio: 12400,
-  valorAprovado: 74400, // 6 × 12.400 (receita contratada de exibição)
+  conversaoPct: 75, // 6 ÷ 8 decididos — bate com a legenda "6 de 8".
+  ticketMedio: 5230, // 31.380 ÷ 6 (divisão exata).
+  valorAprovado: 31380, // soma dos 6 orçamentos aprovados (receita contratada)
   funil: ORDEM_STATUS.map((s) => FUNIL_DEMO.find((f) => f.status === s) as EtapaFunil),
   canais: ORDEM_CANAIS.flatMap((c) => {
     const r = CANAIS_DEMO.find((x) => x.canal === c);
@@ -923,6 +936,12 @@ export const ESTOQUE_ITENS_DEMO: EstoqueItem[] = [
   estoqueItem('est-08', 'Catalisador 2.0', 'materia_prima', 'L', 6, 76.0, 3),
   estoqueItem('est-09', 'Fita crepe automotiva', 'escritorio', 'un', 40, 9.5, 15),
   estoqueItem('est-10', 'Estopa branca', 'materia_prima', 'kg', 22, 12.0, 8),
+  // Bases em GRAMA (achado B4 da revisão): os cabeçalhos de fórmula demo têm
+  // custo_por_grama — sem nenhuma matéria-prima em g, o form de adicionar base
+  // aparecia todo desabilitado numa apresentação. Custos coerentes com os
+  // custo_por_grama exibidos (~0,09-0,14 R$/g).
+  estoqueItem('est-11', 'Pigmento branco base', 'materia_prima', 'g', 1200, 0.09, 300),
+  estoqueItem('est-12', 'Pigmento vermelho óxido', 'materia_prima', 'g', 400, 0.14, 150),
 ];
 
 /** Alertas (view v_estoque_alertas): itens no/abaixo do mínimo. */

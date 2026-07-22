@@ -16,10 +16,13 @@
  *  - FUNIL POR STATUS   = contagem + valor por status (rascunho/enviado/aprovado
  *    /recusado), na ordem do ciclo de vida.
  *
- * FAIL-SOFT TOTAL (igual ./kpis.ts e ./tinta.ts): este módulo NUNCA lança. As
- * fontes são lidas dentro de try/catch e, em qualquer falha (tabela inexistente,
- * token ausente, RLS, timeout), degradam para vazio. A tela renderiza mesmo com
- * banco vazio ou sem sessão — só mostra zeros e o estado "sem orçamentos ainda".
+ * FAIL-SOFT com LEITURA HONESTA (padrão ./fluxo.ts e ./fornecedores.ts): este
+ * módulo NUNCA lança, mas distingue os três cenários de pipeline zerado:
+ *  - FONTE AUSENTE (tabela ainda não existe no ambiente) → vazio honesto;
+ *  - ERRO TRANSITÓRIO (timeout/rede/token) → `erroTransitorio: true`, e a tela
+ *    diz "não foi possível atualizar" com nova tentativa — NUNCA afirma "sem
+ *    orçamentos ainda" sobre um zero que não é real (informação financeira);
+ *  - VAZIO REAL (consulta ok, zero orçamentos no recorte) → vazio honesto.
  *
  * Sem digitação dupla: tudo é derivado dos orçamentos que já existem; nada é
  * recriado. O oficina_id NUNCA é enviado — a RLS isola por oficina via JWT.
@@ -32,6 +35,7 @@
 
 import { getSupabase } from './client';
 import { DEMO } from '@/lib/demo/mode';
+import { intervaloDoPeriodo, diaSeguinte, pontaLocal, type Periodo } from '@/lib/periodo';
 import type { StatusOrcamento } from './orcamentos';
 import type { TipoCliente } from './clientes';
 
@@ -100,8 +104,15 @@ export type RecorteCanal = {
  * números ficam zerados (estado vazio honesto, nunca erro).
  */
 export type PipelineComercial = {
-  /** false quando não há NENHUM orçamento (banco vazio / sem sessão / erro). */
+  /** false quando não há NENHUM orçamento no recorte (fonte ausente/vazio real). */
   temDados: boolean;
+  /**
+   * `true` quando a leitura falhou por motivo TRANSITÓRIO (timeout/rede/token):
+   * o zero NÃO é vazio real — a tela deve dizer "não foi possível atualizar",
+   * jamais "sem orçamentos ainda". OPCIONAL porque o dataset demo monta
+   * PipelineComercial sem ele; `carregarPipeline` sempre preenche.
+   */
+  erroTransitorio?: boolean;
   /** Total de orçamentos (todos os status). */
   total: number;
   /** Decididos (aprovado + recusado) — denominador da conversão. */
@@ -153,22 +164,71 @@ type OrcamentoPipelineLinha = {
 };
 
 /**
- * Lê os orçamentos com o `tipo` do cliente e os `total_venda` dos itens — em uma
- * única consulta com joins (sem digitação dupla). FAIL-SOFT: qualquer erro
- * (relação inexistente, RLS, sem sessão, timeout) degrada para `[]`, então a
- * tela mostra o estado vazio honesto em vez de quebrar.
+ * Código/texto PostgREST de relação/coluna inexistente (objeto não criado).
+ * DELIBERADAMENTE estreito (achado M2 da revisão): os substrings soltos
+ * 'relation'/'not exist' casariam "permission denied for relation X" (42501) e
+ * um erro de grant viraria "vazio honesto" — o zero desonesto de volta.
  */
-async function lerOrcamentos(): Promise<OrcamentoPipelineLinha[]> {
+function ehFonteAusente(message: string): boolean {
+  const m = message.toLowerCase();
+  return (
+    m.includes('does not exist') ||
+    m.includes('could not find') ||
+    m.includes('schema cache') ||
+    m.includes('42p01') // undefined_table
+  );
+}
+
+/**
+ * Resultado da leitura — três cenários distintos de pipeline zerado:
+ *  - `fonteAusente`: a tabela não existe no ambiente → vazio honesto;
+ *  - `erroTransitorio`: timeout/rede/token/erro inesperado → "tente de novo"
+ *    (NUNCA "sem orçamentos": o zero de erro não é zero real);
+ *  - ambos `false` com linhas vazias: vazio REAL (zero orçamentos no recorte).
+ */
+type LeituraOrcamentos = {
+  linhas: OrcamentoPipelineLinha[];
+  fonteAusente: boolean;
+  erroTransitorio: boolean;
+};
+
+/**
+ * Lê os orçamentos com o `tipo` do cliente e os `total_venda` dos itens — em uma
+ * única consulta com joins (sem digitação dupla). O PERÍODO recorta pela data
+ * de criação do orçamento (`criado_em`, timestamptz): é quando ele ENTROU no
+ * funil — a leitura natural de "quanto orcei este mês". A ponta superior usa
+ * `lt(diaSeguinte(ate))` para cobrir o último dia inteiro (até 23:59).
+ * FAIL-SOFT com leitura honesta: nunca lança; distingue fonte ausente × erro
+ * transitório × vazio real (padrão ./fluxo.ts).
+ */
+async function lerOrcamentos(periodo: Periodo): Promise<LeituraOrcamentos> {
   try {
-    const { data, error } = (await withTimeout(
-      getSupabase()
-        .from('orcamentos')
-        .select('status, desconto, cliente:clientes(tipo), itens:orcamento_itens(total_venda)')
-    )) as QueryResult<OrcamentoPipelineLinha[]>;
-    if (error || !data) return [];
-    return data;
+    let q = getSupabase()
+      .from('orcamentos')
+      .select('status, desconto, cliente:clientes(tipo), itens:orcamento_itens(total_venda)');
+    if (periodo !== 'tudo') {
+      const { de, ate } = intervaloDoPeriodo(periodo);
+      // pontaLocal fixa o offset da oficina (UTC-3): sem ele o banco compara
+      // em UTC e um orçamento criado às 22h do dia 31 migraria de mês.
+      if (de) q = q.gte('criado_em', pontaLocal(de));
+      if (ate) q = q.lt('criado_em', pontaLocal(diaSeguinte(ate)));
+    }
+    const { data, error } = (await withTimeout(q)) as QueryResult<OrcamentoPipelineLinha[]>;
+    if (error) {
+      // Só a classificação de fonte ausente usa o texto do PostgREST — o caminho
+      // feliz não depende de parse. Qualquer outro erro é transitório: o zero
+      // NÃO é "sem orçamentos", a tela pede nova tentativa.
+      if (ehFonteAusente(error.message)) {
+        return { linhas: [], fonteAusente: true, erroTransitorio: false };
+      }
+      return { linhas: [], fonteAusente: false, erroTransitorio: true };
+    }
+    // Sucesso: `data` vazio = vazio REAL (sem orçamentos no recorte).
+    if (!data) return { linhas: [], fonteAusente: false, erroTransitorio: false };
+    return { linhas: data, fonteAusente: false, erroTransitorio: false };
   } catch {
-    return [];
+    // Timeout / rede / token: falha TRANSITÓRIA — pedir nova tentativa.
+    return { linhas: [], fonteAusente: false, erroTransitorio: true };
   }
 }
 
@@ -215,12 +275,15 @@ function ticket(valorAprovado: number, aprovados: number): number {
 }
 
 /**
- * Pipeline vazio (sem nenhum orçamento ou após qualquer falha): números zerados
- * e funil completo com os 4 status em zero. Estado HONESTO, nunca um erro.
+ * Pipeline zerado: números em zero e funil completo com os 4 status. Serve aos
+ * três cenários — vazio real e fonte ausente (erroTransitorio: false, a tela
+ * mostra o estado vazio honesto) e falha transitória (erroTransitorio: true, a
+ * tela pede nova tentativa e NUNCA afirma "sem orçamentos").
  */
-function pipelineVazio(): PipelineComercial {
+function pipelineVazio(erroTransitorio = false): PipelineComercial {
   return {
     temDados: false,
+    erroTransitorio,
     total: 0,
     decididos: 0,
     aprovados: 0,
@@ -235,18 +298,29 @@ function pipelineVazio(): PipelineComercial {
 }
 
 /**
- * Carrega o Pipeline Comercial completo, derivado só dos orçamentos existentes.
- * FAIL-SOFT TOTAL: jamais lança; sem dados volta o pipeline vazio (temDados:
- * false). Sempre devolve o funil com os 4 status (zerados quando vazio) para a
- * tela renderizar a estrutura completa em qualquer cenário.
+ * Carrega o Pipeline Comercial do PERÍODO selecionado (default: tudo — a tela
+ * passa o recorte das pills; os agregados — conversão, ticket, funil, canais —
+ * passam a ser DO PERÍODO, e a tela rotula isso nos títulos).
+ * FAIL-SOFT com leitura honesta: jamais lança; fonte ausente ou vazio real
+ * voltam o pipeline vazio (temDados: false), e falha de rede/timeout volta com
+ * `erroTransitorio: true` — a tela pede nova tentativa em vez de afirmar "sem
+ * orçamentos". Sempre devolve o funil com os 4 status (zerados quando vazio)
+ * para a tela renderizar a estrutura completa em qualquer cenário.
  */
-export async function carregarPipeline(): Promise<PipelineComercial> {
+export async function carregarPipeline(periodo: Periodo = 'tudo'): Promise<PipelineComercial> {
   // MODO DEMO: pipeline já agregado do dataset fictício, sem tocar no Supabase.
+  // O dataset é pré-agregado e sem datas por orçamento — o período não recorta
+  // nada aqui (a tela demo mostra o mesmo retrato em qualquer pill).
   if (DEMO) {
     const { PIPELINE_DEMO } = await import('@/lib/demo/dataset');
     return PIPELINE_DEMO;
   }
-  const linhas = await lerOrcamentos();
+  const leitura = await lerOrcamentos(periodo);
+  // Falha transitória: o zero NÃO é vazio real — sinaliza para a tela pedir
+  // nova tentativa (jamais "sem orçamentos ainda").
+  if (leitura.erroTransitorio) return pipelineVazio(true);
+  const linhas = leitura.linhas;
+  // Fonte ausente ou vazio real: estado vazio honesto.
   if (linhas.length === 0) return pipelineVazio();
 
   // ── Agregação geral + por canal num único passo ──────────────────────────
@@ -296,6 +370,7 @@ export async function carregarPipeline(): Promise<PipelineComercial> {
 
   return {
     temDados: true,
+    erroTransitorio: false,
     total: geral.total,
     decididos,
     aprovados: geral.aprovados,

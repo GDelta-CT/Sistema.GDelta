@@ -19,6 +19,11 @@
  * dados passam a aparecer sem mudar a API. As funções de ESCRITA usam FetchState
  * + traduzirErro (padrão de ./estoque.ts) para devolver mensagem ao usuário.
  *
+ * MODO DEMO (padrão de ./estoque.ts): leituras servem o dataset fictício (ou o
+ * vazio honesto quando o dataset não cobre o recorte) SEM tocar no Supabase
+ * real; TODAS as escritas retornam a mensagem "Modo demonstração..." — jamais
+ * disparam INSERT/DELETE reais no meio de uma apresentação.
+ *
  * Pontos de contrato (ver migration 0018):
  *  - oficina_id é auto-preenchido pelo trigger a partir do JWT; a RLS isola por
  *    oficina em TODAS as leituras/escritas — o oficina_id NUNCA é enviado aqui.
@@ -71,6 +76,26 @@ export type FormulaComCusto = {
 
 const TIMEOUT_MS = 8000;
 
+/**
+ * Unidades aceitas como GRAMA no custeio. Contrato da view v_tinta_formula_custo
+ * (migration 0018): custo_total = Σ(gramas × custo_medio) — ou seja, o
+ * custo_medio da base PRECISA ser R$/grama. Uma base cadastrada em L (R$/litro)
+ * entraria na conta por grama e o custo sairia ~1000x errado. Não há conversão
+ * segura no cliente (mL/L→g exige densidade; kg→g exigiria alterar a view), então
+ * a régua é: só bases em grama entram na fórmula — o resto é recusa HONESTA.
+ */
+// 'gr'/'grs' são abreviações PT-BR comuns de grama no balcão (achado B2 da
+// revisão): recusá-las bloquearia oficina legítima. mL/L/kg/un seguem fora.
+const UNIDADES_GRAMA = new Set(['g', 'gr', 'grs', 'grama', 'gramas']);
+
+/** `true` quando a unidade da base é compatível com o custeio por grama. */
+export function unidadeEhGrama(unidade: string): boolean {
+  return UNIDADES_GRAMA.has(unidade.trim().toLowerCase());
+}
+
+/** Mensagem única do modo demo para escritas (mesmo texto de ./estoque.ts). */
+const MSG_DEMO = 'Modo demonstração: dados fictícios não são salvos.';
+
 function withTimeout<T>(promise: PromiseLike<T>, ms = TIMEOUT_MS): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Conexão demorou demais. Verifique a internet.')), ms);
@@ -113,8 +138,12 @@ export async function listarFormulasComCusto(): Promise<FormulaComCusto[]> {
 /**
  * Lista as linhas (bases) de uma fórmula, mais novas primeiro. FAIL-SOFT:
  * retorna `[]` em qualquer erro — as tabelas só existem após a migration 0018.
+ * MODO DEMO: o dataset (TINTAS_FORMULAS_DEMO) só tem os cabeçalhos com custo,
+ * SEM a receita linha a linha — devolve `[]` sem tocar no Supabase real (a tela
+ * explica o vazio para não contradizer o custo do cabeçalho).
  */
 export async function listarItens(formulaId: string): Promise<TintaFormulaItem[]> {
+  if (DEMO) return [];
   try {
     const { data, error } = (await withTimeout(
       getSupabase()
@@ -122,6 +151,25 @@ export async function listarItens(formulaId: string): Promise<TintaFormulaItem[]
         .select(COLS_ITEM)
         .eq('formula_id', formulaId)
         .order('criado_em', { ascending: false })
+    )) as QueryResult<TintaFormulaItem[]>;
+    if (error || !data) return [];
+    return data;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Lista as linhas de TODAS as fórmulas da oficina (RLS isola por oficina) em uma
+ * consulta só — usado pela lista para detectar bases com unidade incompatível
+ * (≠ grama) e trocar o custo errado por um aviso honesto. FAIL-SOFT: `[]` em
+ * qualquer erro. MODO DEMO: `[]` (o dataset não tem receita linha a linha).
+ */
+export async function listarLinhasDeTodasFormulas(): Promise<TintaFormulaItem[]> {
+  if (DEMO) return [];
+  try {
+    const { data, error } = (await withTimeout(
+      getSupabase().from('tinta_formula_item').select(COLS_ITEM)
     )) as QueryResult<TintaFormulaItem[]>;
     if (error || !data) return [];
     return data;
@@ -143,6 +191,8 @@ export type TintaFormulaInput = {
 export async function criarFormula(input: TintaFormulaInput): Promise<FetchState<TintaFormula>> {
   const nome = input.nome.trim();
   if (!nome) return { status: 'error', message: 'Informe o nome da fórmula.' };
+  // MODO DEMO: nada é persistido; mensagem honesta (sem tocar no Supabase).
+  if (DEMO) return { status: 'error', message: MSG_DEMO };
   const payload: Record<string, unknown> = { nome };
   const codigo = input.codigo_cor?.trim();
   if (codigo) payload.codigo_cor = codigo;
@@ -172,6 +222,8 @@ export type TintaFormulaItemInput = {
  */
 export async function addItem(input: TintaFormulaItemInput): Promise<FetchState<TintaFormulaItem>> {
   if (!(input.gramas > 0)) return { status: 'error', message: 'Informe uma quantidade em gramas maior que zero.' };
+  // MODO DEMO: nada é persistido; mensagem honesta (sem tocar no Supabase).
+  if (DEMO) return { status: 'error', message: MSG_DEMO };
   try {
     const { data, error } = (await withTimeout(
       getSupabase()
@@ -194,6 +246,8 @@ export async function addItem(input: TintaFormulaItemInput): Promise<FetchState<
 
 /** Remove uma linha (base) da fórmula pelo id da linha. */
 export async function removerItem(itemId: string): Promise<FetchState<true>> {
+  // MODO DEMO: nada é persistido; mensagem honesta (sem tocar no Supabase).
+  if (DEMO) return { status: 'error', message: MSG_DEMO };
   try {
     const { error } = (await withTimeout(
       getSupabase().from('tinta_formula_item').delete().eq('id', itemId)
@@ -211,6 +265,8 @@ export async function removerItem(itemId: string): Promise<FetchState<true>> {
  * estoque — apagar a fórmula em si é livre.
  */
 export async function removerFormula(formulaId: string): Promise<FetchState<true>> {
+  // MODO DEMO: nada é persistido; mensagem honesta (sem tocar no Supabase).
+  if (DEMO) return { status: 'error', message: MSG_DEMO };
   try {
     const { error } = (await withTimeout(
       getSupabase().from('tinta_formula').delete().eq('id', formulaId)

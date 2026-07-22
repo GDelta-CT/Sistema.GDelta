@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  CircleNotch,
   Drop,
   PaintBucket,
   PaintRoller,
@@ -10,17 +11,21 @@ import {
   Trash,
   WarningCircle,
 } from '@phosphor-icons/react';
+import { DEMO } from '@/lib/demo/mode';
 import { guardarSessao } from '@/lib/demo/session';
 import {
   listarFormulasComCusto,
   listarItens as listarLinhasFormula,
+  listarLinhasDeTodasFormulas,
   criarFormula,
   addItem,
   removerItem,
   removerFormula,
+  unidadeEhGrama,
   type FormulaComCusto,
   type TintaFormulaItem,
 } from '@/lib/supabase/tinta';
+import type { FetchState } from '@/lib/supabase/clientes';
 import { listarItens as listarItensEstoque, type EstoqueItem } from '@/lib/supabase/estoque';
 import { PainelSkeleton } from '@/components/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -47,6 +52,9 @@ export default function TintasPage() {
   // Ambas degradam SUAVE: a 0018 ainda não foi aplicada → vêm vazias, sem quebrar.
   const [formulas, setFormulas] = useState<FormulaComCusto[]>([]);
   const [bases, setBases] = useState<EstoqueItem[]>([]);
+  // TODAS as linhas de fórmula da oficina — para detectar base cadastrada em
+  // unidade ≠ g (o custo da view sairia ~1000x errado) e avisar em vez de mentir.
+  const [todasLinhas, setTodasLinhas] = useState<TintaFormulaItem[]>([]);
 
   // Form de nova fórmula.
   const [nome, setNome] = useState('');
@@ -58,10 +66,15 @@ export default function TintasPage() {
   const [abertaId, setAbertaId] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
-    const [fs, ie] = await Promise.all([listarFormulasComCusto(), listarItensEstoque()]);
+    const [fs, ie, ls] = await Promise.all([
+      listarFormulasComCusto(),
+      listarItensEstoque(),
+      listarLinhasDeTodasFormulas(),
+    ]);
     setFormulas(fs);
     // Só matéria-prima vira base de tinta (unidade g, custo_medio = R$/grama).
     setBases(ie.status === 'success' ? ie.data.filter((i) => i.categoria === 'materia_prima') : []);
+    setTodasLinhas(ls);
     setEstado('pronto');
   }, []);
 
@@ -89,12 +102,15 @@ export default function TintasPage() {
     setAbertaId(r.data.id);
   }
 
-  async function excluirFormula(id: string) {
+  // Devolve o resultado para o painel expandido mostrar progresso e erro —
+  // nada de falhar em silêncio (RLS, rede, modo demo…).
+  async function excluirFormula(id: string): Promise<FetchState<true>> {
     const r = await removerFormula(id);
     if (r.status === 'success') {
       if (abertaId === id) setAbertaId(null);
       await carregar();
     }
+    return r;
   }
 
   if (estado === 'carregando') {
@@ -199,6 +215,14 @@ export default function TintasPage() {
             {formulas.map((f) => {
               const aberta = abertaId === f.id;
               const semItens = f.gramas_total <= 0 || f.custo_por_grama === null;
+              // Alguma base da receita cadastrada em unidade ≠ g? A view calcula
+              // gramas × custo_medio assumindo R$/g — com base em L o número sai
+              // ~1000x errado. Aviso honesto em vez do custo mentiroso.
+              const unidadesMistas = todasLinhas.some((l) => {
+                if (l.formula_id !== f.id) return false;
+                const b = bases.find((x) => x.id === l.estoque_item_id);
+                return b !== undefined && !unidadeEhGrama(b.unidade);
+              });
               return (
                 <li
                   key={f.id}
@@ -234,16 +258,24 @@ export default function TintasPage() {
                           </span>
                           <span>g de mistura</span>
                         </span>
-                        <span className="inline-flex items-baseline gap-1">
-                          custo total
-                          <span className="font-numeric text-fg-muted">{fmtMoeda(Number(f.custo_total))}</span>
-                        </span>
-                        <span className="inline-flex items-baseline gap-1">
-                          por grama
-                          <span className="font-numeric font-medium text-primary">
-                            {f.custo_por_grama === null ? '—' : fmtPorGrama(Number(f.custo_por_grama))}
-                          </span>
-                        </span>
+                        {unidadesMistas ? (
+                          <StatusChip tone="warning" icon={WarningCircle}>
+                            Unidades mistas — confira o cadastro
+                          </StatusChip>
+                        ) : (
+                          <>
+                            <span className="inline-flex items-baseline gap-1">
+                              custo total
+                              <span className="font-numeric text-fg-muted">{fmtMoeda(Number(f.custo_total))}</span>
+                            </span>
+                            <span className="inline-flex items-baseline gap-1">
+                              por grama
+                              <span className="font-numeric font-medium text-primary">
+                                {f.custo_por_grama === null ? '—' : fmtPorGrama(Number(f.custo_por_grama))}
+                              </span>
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -291,7 +323,8 @@ function FormulaBases({
 }: {
   formula: FormulaComCusto;
   bases: EstoqueItem[];
-  onExcluirFormula: () => void | Promise<void>;
+  /** Devolve o resultado para o painel mostrar progresso/erro (sem silêncio). */
+  onExcluirFormula: () => Promise<FetchState<true>>;
   onMudou: () => void | Promise<void>;
 }) {
   const [linhas, setLinhas] = useState<TintaFormulaItem[]>([]);
@@ -301,6 +334,14 @@ function FormulaBases({
   const [gramas, setGramas] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  // Remoção de linha (base) — progresso por id + erro visível (nada silencioso).
+  const [excluindoLinhaId, setExcluindoLinhaId] = useState<string | null>(null);
+  const [linhaErro, setLinhaErro] = useState<string | null>(null);
+
+  // Exclusão da fórmula inteira — progresso + erro visível.
+  const [excluindoFormula, setExcluindoFormula] = useState(false);
+  const [erroExcluirFormula, setErroExcluirFormula] = useState<string | null>(null);
 
   const recarregar = useCallback(async () => {
     setCarregando(true);
@@ -325,6 +366,17 @@ function FormulaBases({
       setErro('Escolha uma base do estoque.');
       return;
     }
+    // Recusa HONESTA de unidade incompatível: o custeio é gramas × custo_medio
+    // (R$/g). Base em mL/L não tem conversão segura sem densidade; aceitar aqui
+    // geraria custo ~1000x errado. O caminho certo é corrigir o cadastro.
+    const baseSel = baseDe(baseId);
+    if (baseSel && !unidadeEhGrama(baseSel.unidade)) {
+      setErro(
+        `A base "${baseSel.nome}" está cadastrada em "${baseSel.unidade}" no Estoque. ` +
+          'O custeio da fórmula é por grama (g) — converta o cadastro da base para gramas antes de usá-la aqui.'
+      );
+      return;
+    }
     const g = Number(gramas);
     if (!gramas.trim() || !Number.isFinite(g) || g <= 0) {
       setErro('Informe uma quantidade em gramas maior que zero.');
@@ -347,10 +399,27 @@ function FormulaBases({
   }
 
   async function excluirLinha(id: string) {
+    setLinhaErro(null);
+    setExcluindoLinhaId(id);
     const r = await removerItem(id);
-    if (r.status === 'success') {
-      await recarregar();
-      await onMudou();
+    if (r.status !== 'success') {
+      setExcluindoLinhaId(null);
+      setLinhaErro(r.status === 'error' ? r.message : 'Não foi possível remover a base.');
+      return;
+    }
+    setExcluindoLinhaId(null);
+    await recarregar();
+    await onMudou();
+  }
+
+  async function aoExcluirFormula() {
+    setErroExcluirFormula(null);
+    setExcluindoFormula(true);
+    const r = await onExcluirFormula();
+    // Em sucesso o painel fecha (o pai zera abertaId) — só volta o estado no erro.
+    setExcluindoFormula(false);
+    if (r.status !== 'success') {
+      setErroExcluirFormula(r.status === 'error' ? r.message : 'Não foi possível excluir a fórmula.');
     }
   }
 
@@ -362,13 +431,19 @@ function FormulaBases({
       ) : linhas.length === 0 ? (
         <p className="mb-4 flex items-center gap-2 rounded-control border border-dashed border-border bg-surface px-3 py-3 text-caption text-fg-muted">
           <Drop size={16} weight="duotone" aria-hidden className="shrink-0 text-primary" />
-          Esta fórmula ainda não tem bases — adicione a primeira abaixo.
+          {DEMO
+            ? 'Modo demonstração: a receita detalhada não faz parte dos dados fictícios — o custo do cabeçalho já vem calculado.'
+            : 'Esta fórmula ainda não tem bases — adicione a primeira abaixo.'}
         </p>
       ) : (
         <ul className="mb-4 space-y-1.5">
           {linhas.map((l) => {
             const b = baseDe(l.estoque_item_id);
-            const custoLinha = b ? Number(b.custo_medio) * Number(l.gramas) : null;
+            // custo_medio só é R$/g quando a base está em grama — em L/mL o
+            // número sairia ~1000x errado, então mostramos aviso em vez do custo.
+            const unidadeOk = b !== null && unidadeEhGrama(b.unidade);
+            const custoLinha = b && unidadeOk ? Number(b.custo_medio) * Number(l.gramas) : null;
+            const excluindo = excluindoLinhaId === l.id;
             return (
               <li
                 key={l.id}
@@ -394,15 +469,27 @@ function FormulaBases({
                         <span className="font-numeric text-fg-muted">{fmtMoeda(custoLinha)}</span>
                       </span>
                     )}
+                    {b !== null && !unidadeOk && (
+                      <span className="inline-flex items-center gap-1 text-warning">
+                        <WarningCircle size={13} weight="fill" aria-hidden className="shrink-0" />
+                        base em &quot;{b.unidade}&quot; — confira o cadastro no Estoque
+                      </span>
+                    )}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => excluirLinha(l.id)}
+                  disabled={excluindoLinhaId !== null}
+                  aria-busy={excluindo}
                   aria-label={`Remover ${b ? b.nome : 'base'} da fórmula`}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-border text-fg-subtle transition-colors duration-150 ease-default hover:border-danger/40 hover:bg-danger-tint hover:text-danger"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-border text-fg-subtle transition-colors duration-150 ease-default hover:border-danger/40 hover:bg-danger-tint hover:text-danger disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-transparent disabled:hover:text-fg-subtle"
                 >
-                  <Trash size={16} weight="bold" aria-hidden />
+                  {excluindo ? (
+                    <CircleNotch size={16} weight="bold" aria-hidden className="animate-spin" />
+                  ) : (
+                    <Trash size={16} weight="bold" aria-hidden />
+                  )}
                 </button>
               </li>
             );
@@ -410,11 +497,18 @@ function FormulaBases({
         </ul>
       )}
 
+      {linhaErro && (
+        <p role="alert" className="mb-4 flex items-center gap-2 text-small text-danger">
+          <WarningCircle size={18} weight="fill" aria-hidden className="shrink-0" />
+          {linhaErro}
+        </p>
+      )}
+
       {/* Adicionar base. */}
       <form onSubmit={adicionarBase} className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`base-${formula.id}`} className="text-caption font-medium text-fg-muted">
-            Base (matéria-prima)
+            Base (matéria-prima, em g)
           </label>
           {bases.length === 0 ? (
             <p className="rounded-control border border-dashed border-border bg-surface px-3 py-2 text-caption text-fg-muted">
@@ -428,12 +522,22 @@ function FormulaBases({
               className={inp}
             >
               <option value="">Escolha uma base…</option>
-              {bases.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.nome} · {fmtMoeda(Number(b.custo_medio))}/{b.unidade}
-                </option>
-              ))}
+              {bases.map((b) => {
+                const ok = unidadeEhGrama(b.unidade);
+                return (
+                  <option key={b.id} value={b.id} disabled={!ok}>
+                    {b.nome} · {fmtMoeda(Number(b.custo_medio))}/{b.unidade}
+                    {!ok ? ' — cadastre em g para usar' : ''}
+                  </option>
+                );
+              })}
             </select>
+          )}
+          {bases.length > 0 && bases.some((b) => !unidadeEhGrama(b.unidade)) && (
+            <p className="text-caption text-fg-subtle">
+              O custeio é por grama: bases em mL, L ou kg precisam ser recadastradas em g no Estoque
+              (não há conversão automática segura).
+            </p>
           )}
         </div>
 
@@ -475,12 +579,24 @@ function FormulaBases({
       <div className="mt-4 border-t border-border pt-3">
         <button
           type="button"
-          onClick={onExcluirFormula}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 py-1.5 text-caption font-medium text-fg-subtle transition-colors duration-150 ease-default hover:text-danger"
+          onClick={aoExcluirFormula}
+          disabled={excluindoFormula}
+          aria-busy={excluindoFormula}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 py-1.5 text-caption font-medium text-fg-subtle transition-colors duration-150 ease-default hover:text-danger disabled:opacity-60 disabled:hover:text-fg-subtle"
         >
-          <Trash size={15} weight="bold" aria-hidden />
-          Excluir fórmula
+          {excluindoFormula ? (
+            <CircleNotch size={15} weight="bold" aria-hidden className="animate-spin" />
+          ) : (
+            <Trash size={15} weight="bold" aria-hidden />
+          )}
+          {excluindoFormula ? 'Excluindo…' : 'Excluir fórmula'}
         </button>
+        {erroExcluirFormula && (
+          <p role="alert" className="mt-2 flex items-center gap-2 text-small text-danger">
+            <WarningCircle size={18} weight="fill" aria-hidden className="shrink-0" />
+            {erroExcluirFormula}
+          </p>
+        )}
       </div>
     </div>
   );

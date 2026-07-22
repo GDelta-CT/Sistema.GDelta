@@ -19,14 +19,19 @@
  * Sem digitação dupla: tudo é derivado da view existente; nada é recriado. O
  * oficina_id NUNCA é enviado — a RLS isola por oficina via JWT.
  *
- * Premissa do saldo: a view NÃO conhece o saldo de caixa ATUAL (caixa/banco),
- * que ainda não tem fonte no TEST. Por isso o acumulado parte de ZERO e mede o
- * EFEITO LÍQUIDO dos vencimentos sobre o caixa — honesto e suficiente para
- * antecipar o ponto de virada. Quando houver saldo inicial, basta somá-lo aqui.
+ * SALDO INICIAL (migration 0029): o acumulado da projeção parte de
+ * `oficinas.saldo_inicial_caixa` (informado pelo dono; fail-soft → 0 enquanto
+ * a coluna não existir/for 0 — mesmo comportamento antigo de "parte de zero").
+ *
+ * ATRASADOS: além da janela futura, lemos os títulos JÁ VENCIDOS e ainda em
+ * aberto (via `v_aging`, dias_atraso > 0) e devolvemos como bloco à parte —
+ * eles NÃO entram no acumulado (não realizaram: o dinheiro ainda não entrou
+ * nem saiu) e aparecem na tela como risco/pendência, com texto honesto.
  */
 
 import { getSupabase } from './client';
 import { DEMO } from '@/lib/demo/mode';
+import { obterSaldoInicialCaixa } from './oficina-config';
 
 /* ─────────────────────────── Parâmetros da janela ────────────────────────── */
 
@@ -59,7 +64,7 @@ export type SemanaFluxo = {
   saidas: number;
   /** Efeito líquido da semana (entradas − saídas). */
   liquido: number;
-  /** Saldo acumulado projetado ATÉ o fim desta semana (parte de zero). */
+  /** Saldo acumulado projetado ATÉ o fim desta semana (parte do saldo inicial). */
   acumulado: number;
   /** `true` quando o acumulado projetado fica NEGATIVO ao fim desta semana. */
   negativa: boolean;
@@ -78,8 +83,9 @@ export type FluxoCaixa = {
   /** Soma das saídas projetadas na janela. */
   totalSaidas: number;
   /**
-   * Líquido projetado da janela inteira — o número-herói. Igual ao acumulado da
-   * última semana (parte de zero).
+   * Saldo projetado ao FIM da janela — o número-herói. Igual ao acumulado da
+   * última semana (parte do saldo inicial; com saldo 0 é o líquido da janela,
+   * o mesmo comportamento antigo — o dataset demo continua válido).
    */
   liquidoProjetado: number;
   /**
@@ -100,7 +106,60 @@ export type FluxoCaixa = {
    * falha transitória de "vazio real" (sem títulos) e de "fonte ausente".
    */
   erroTransitorio: boolean;
+  /**
+   * Saldo inicial de caixa da oficina (migration 0029) — o ponto de partida do
+   * acumulado. OPCIONAL porque o dataset demo monta FluxoCaixa sem ele (lá o
+   * acumulado parte de 0, que equivale a saldo 0); `carregarFluxo` sempre
+   * preenche. Consuma com `?? 0`.
+   */
+  saldoInicial?: number;
+  /**
+   * Títulos JÁ VENCIDOS e ainda em aberto — o bloco "Atrasados" da tela.
+   * NÃO entram no acumulado (ainda não realizaram); são risco/pendência à
+   * parte. OPCIONAL pelo mesmo motivo do saldoInicial; `carregarFluxo` sempre
+   * preenche.
+   */
+  atrasados?: AtrasadosFluxo;
 };
+
+/* ─────────────────────────── Atrasados (vencidos) ────────────────────────── */
+
+/** Totais de um lado dos atrasados (a receber ou a pagar vencidos). */
+export type TotalAtrasado = {
+  /** Soma dos valores vencidos e ainda em aberto. */
+  total: number;
+  /** Quantidade de títulos vencidos. */
+  qtd: number;
+};
+
+/**
+ * O bloco Atrasados: títulos com vencimento ANTES de hoje e ainda em aberto,
+ * pelos dois lados. Já venceram e o dinheiro ainda não entrou/saiu — por isso
+ * ficam FORA do acumulado da projeção (que só olha vencimentos futuros) e
+ * aparecem como pendência à parte. Mesma tricotomia honesta da janela:
+ * fonte ausente × erro transitório × vazio real.
+ */
+export type AtrasadosFluxo = {
+  receber: TotalAtrasado;
+  pagar: TotalAtrasado;
+  /** `true` quando há pelo menos um título vencido em aberto (algum lado). */
+  temAtrasados: boolean;
+  /** `true` = view ausente (0019 não aplicada) — tela silencia o bloco. */
+  fonteAusente: boolean;
+  /** `true` = falha transitória — o zero NÃO significa "nada vencido". */
+  erroTransitorio: boolean;
+};
+
+/** Atrasados zerados, para os cenários de fonte ausente / erro / demo vazio. */
+function atrasadosVazio(fonteAusente: boolean, erroTransitorio: boolean): AtrasadosFluxo {
+  return {
+    receber: { total: 0, qtd: 0 },
+    pagar: { total: 0, qtd: 0 },
+    temAtrasados: false,
+    fonteAusente,
+    erroTransitorio,
+  };
+}
 
 /* ───────────────────────────── Acesso a dados ────────────────────────────── */
 
@@ -198,6 +257,44 @@ async function lerFluxoView(): Promise<LeituraFluxo> {
   }
 }
 
+/** Linha mínima da view `v_aging` (0019) para os atrasados: lado + valor. */
+type AgingAtrasadoLinha = { lado: string; valor: number | string };
+
+/**
+ * Lê os títulos VENCIDOS e ainda em aberto pela view `v_aging` (0019), que já
+ * calcula `dias_atraso` no banco (> 0 = vencido) — sem recriar a regra aqui
+ * (sem digitação dupla). Mesma tricotomia honesta de lerFluxoView: fonte
+ * ausente × erro transitório × vazio real.
+ */
+async function lerAtrasados(): Promise<AtrasadosFluxo> {
+  try {
+    const { data, error } = (await withTimeout(
+      getSupabase().from('v_aging').select('lado, valor').gt('dias_atraso', 0)
+    )) as QueryResult<AgingAtrasadoLinha[]>;
+    if (error) {
+      if (ehFonteAusente(error.message)) return atrasadosVazio(true, false);
+      return atrasadosVazio(false, true);
+    }
+    const linhas = data ?? [];
+    const receber: TotalAtrasado = { total: 0, qtd: 0 };
+    const pagar: TotalAtrasado = { total: 0, qtd: 0 };
+    for (const l of linhas) {
+      const alvo = l.lado === 'receber' ? receber : pagar;
+      alvo.total += num(Number(l.valor));
+      alvo.qtd += 1;
+    }
+    return {
+      receber,
+      pagar,
+      temAtrasados: receber.qtd > 0 || pagar.qtd > 0,
+      fonteAusente: false,
+      erroTransitorio: false,
+    };
+  } catch {
+    return atrasadosVazio(false, true);
+  }
+}
+
 /* ───────────────────────────── Datas (semana) ────────────────────────────── */
 
 /** Soma segura: PostgREST pode devolver numérico como string. */
@@ -244,13 +341,17 @@ function somarSemanas(d: Date, semanas: number): Date {
  * `semanasJanela` é a largura escolhida na tela (4 / 8 / 12). A view já entrega
  * por semana — só variamos quantas montamos; nada muda na fonte.
  *
- * Acumulado parte de ZERO (sem saldo inicial de caixa ainda no TEST): mede o
- * efeito líquido dos vencimentos sobre o caixa — suficiente para antecipar a
- * virada. Vencimentos VENCIDOS (semanas passadas) ficam fora da janela futura
- * por decisão de produto (a projeção olha para frente; o atraso é tarefa do
- * Aging) — mas a view os mantém disponíveis caso a janela precise recuar depois.
+ * Acumulado parte do SALDO INICIAL de caixa (oficinas.saldo_inicial_caixa,
+ * 0029; fail-soft → 0). Os títulos VENCIDOS (semanas passadas) ficam FORA do
+ * acumulado de propósito: ainda não realizaram (o dinheiro não entrou nem
+ * saiu) — somá-los fingiria caixa que não existe. Eles voltam no bloco
+ * `atrasados`, como risco/pendência à parte.
  */
-function montarFluxo(leitura: LeituraFluxo, semanasJanela: number): FluxoCaixa {
+function montarFluxo(
+  leitura: LeituraFluxo,
+  semanasJanela: number,
+  saldoInicial: number
+): FluxoCaixa {
   // Mapa semana(ISO segunda) → totais, para casar com a janela em O(1).
   const porSemana = new Map<string, FluxoViewLinha>();
   for (const l of leitura.linhas) {
@@ -260,7 +361,8 @@ function montarFluxo(leitura: LeituraFluxo, semanasJanela: number): FluxoCaixa {
   const segundaAtual = inicioSemana(new Date());
   const semanas: SemanaFluxo[] = [];
 
-  let acumulado = 0;
+  // O acumulado parte do saldo informado pela oficina (0 enquanto não houver).
+  let acumulado = saldoInicial;
   let indicePrimeiraNegativa: number | null = null;
   let totalEntradas = 0;
   let totalSaidas = 0;
@@ -305,6 +407,7 @@ function montarFluxo(leitura: LeituraFluxo, semanasJanela: number): FluxoCaixa {
     indicePrimeiraNegativa,
     aguardandoDados: leitura.fonteAusente,
     erroTransitorio: leitura.erroTransitorio,
+    saldoInicial,
   };
 }
 
@@ -317,7 +420,8 @@ function normalizarJanela(semanas: number): number {
 
 /**
  * Carrega a projeção de fluxo de caixa das próximas `semanas` semanas (4/8/12;
- * default 8 ≈ 60 dias), derivada da view `v_fluxo_caixa`. FAIL-SOFT TOTAL: jamais
+ * default 8 ≈ 60 dias), derivada da view `v_fluxo_caixa` + o saldo inicial da
+ * oficina (0029) + o bloco de Atrasados (v_aging). FAIL-SOFT TOTAL: jamais
  * lança; a leitura degrada para vazio. Quando a view ainda não existe (0019 não
  * aplicada no TEST), devolve a janela zerada com `aguardandoDados: true`; quando
  * a leitura falha por timeout/rede, devolve `erroTransitorio: true` (não é caixa).
@@ -327,10 +431,34 @@ function normalizarJanela(semanas: number): number {
  */
 export async function carregarFluxo(semanas: number = SEMANAS_JANELA): Promise<FluxoCaixa> {
   // MODO DEMO: projeção fictícia (com 1 virada negativa) para a janela pedida.
+  // Saldo inicial 0 (o dataset não define saldo — sem inventar) e os atrasados
+  // derivados do AGING_DEMO já existente (faixas vencidas de cada lado).
   if (DEMO) {
-    const { fluxoDemo } = await import('@/lib/demo/dataset');
-    return fluxoDemo(normalizarJanela(semanas));
+    const { fluxoDemo, AGING_DEMO } = await import('@/lib/demo/dataset');
+    const base = fluxoDemo(normalizarJanela(semanas));
+    const receberDemo = AGING_DEMO.lados.find((l) => l.lado === 'receber');
+    const pagarDemo = AGING_DEMO.lados.find((l) => l.lado === 'pagar');
+    const somaQtdVencida = (lado?: (typeof AGING_DEMO.lados)[number]) =>
+      lado ? lado.faixas.reduce((a, f) => (f.faixa === 'a_vencer' ? a : a + f.qtd), 0) : 0;
+    const receber: TotalAtrasado = { total: receberDemo?.vencido ?? 0, qtd: somaQtdVencida(receberDemo) };
+    const pagar: TotalAtrasado = { total: pagarDemo?.vencido ?? 0, qtd: somaQtdVencida(pagarDemo) };
+    return {
+      ...base,
+      saldoInicial: 0,
+      atrasados: {
+        receber,
+        pagar,
+        temAtrasados: receber.qtd > 0 || pagar.qtd > 0,
+        fonteAusente: false,
+        erroTransitorio: false,
+      },
+    };
   }
-  const leitura = await lerFluxoView();
-  return montarFluxo(leitura, normalizarJanela(semanas));
+  const [leitura, saldoInicial, atrasados] = await Promise.all([
+    lerFluxoView(),
+    obterSaldoInicialCaixa(),
+    lerAtrasados(),
+  ]);
+  const fluxo = montarFluxo(leitura, normalizarJanela(semanas), saldoInicial);
+  return { ...fluxo, atrasados };
 }

@@ -37,6 +37,33 @@ function migracaoAusente(message: string): boolean {
   return lower.includes('margem_minima_pct') || lower.includes('schema cache') || lower.includes('42703');
 }
 
+/** Coluna saldo_inicial_caixa ausente (migration 0029 ainda não aplicada). */
+function saldoInicialAusente(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes('saldo_inicial_caixa') || lower.includes('schema cache') || lower.includes('42703');
+}
+
+type OficinaNomeRow = { nome: string | null };
+
+/**
+ * Lê o NOME da própria oficina (RLS resolve o tenant pelo JWT) — usado para
+ * assinar a mensagem de WhatsApp da proposta. Fail-soft: qualquer falha → null
+ * (a mensagem sai sem assinatura, nunca quebra o envio).
+ */
+export async function obterOficinaNome(): Promise<string | null> {
+  if (DEMO) return 'Oficina Demonstração';
+  try {
+    const { data, error } = (await withTimeout(
+      getSupabase().from('oficinas').select('nome').maybeSingle()
+    )) as QueryResult<OficinaNomeRow>;
+    if (error || !data?.nome) return null;
+    const nome = String(data.nome).trim();
+    return nome.length > 0 ? nome : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Lê o piso da própria oficina. Falha/coluna ausente → padrão seguro de 15%. */
 export async function obterMargemMinimaPct(): Promise<number> {
   if (DEMO) return MARGEM_MINIMA_PADRAO_PCT;
@@ -48,6 +75,91 @@ export async function obterMargemMinimaPct(): Promise<number> {
     return normalizarPct(Number(data.margem_minima_pct));
   } catch {
     return MARGEM_MINIMA_PADRAO_PCT;
+  }
+}
+
+/* ─────────────────────── Saldo inicial de caixa (0029) ─────────────────────── */
+
+type OficinaSaldoRow = { saldo_inicial_caixa: number | string };
+
+/**
+ * Normaliza o saldo inicial: número finito com 2 casas. PODE ser negativo
+ * (conta estourada é realidade de oficina — proibir mentiria o caixa).
+ */
+function normalizarSaldo(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * Lê o saldo inicial de caixa da própria oficina (RLS resolve o tenant pelo
+ * JWT). FAIL-SOFT no padrão de obterMargemMinimaPct: coluna ausente (migration
+ * 0029 não aplicada), erro ou timeout → 0 — o mesmo comportamento de hoje
+ * (projeção parte de zero), nunca um erro na tela.
+ */
+export async function obterSaldoInicialCaixa(): Promise<number> {
+  // MODO DEMO: o dataset não define saldo de caixa — 0 honesto (sem inventar).
+  if (DEMO) return 0;
+  try {
+    const { data, error } = (await withTimeout(
+      getSupabase().from('oficinas').select('saldo_inicial_caixa').maybeSingle()
+    )) as QueryResult<OficinaSaldoRow>;
+    if (error || !data) return 0;
+    return normalizarSaldo(Number(data.saldo_inicial_caixa));
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Persiste o saldo inicial de caixa. A RLS oficinas_update_admin (0023)
+ * autoriza somente dono e gerente — demais papéis recebem erro do banco, mesmo
+ * chamando a função fora da UI; aqui só traduzimos a recusa em mensagem honesta.
+ */
+export async function salvarSaldoInicialCaixa(value: number): Promise<FetchState<number>> {
+  const saldo_inicial_caixa = normalizarSaldo(value);
+  if (DEMO) return { status: 'error', message: 'Modo demonstração: dados fictícios não são salvos.' };
+  try {
+    // Resolve a única oficina visível pela RLS (defesa em profundidade; o id
+    // nunca vem do formulário) — mesmo desenho de salvarMargemMinimaPct.
+    const { data: oficina, error: oficinaError } = (await withTimeout(
+      getSupabase().from('oficinas').select('id').maybeSingle()
+    )) as QueryResult<OficinaIdRow>;
+    if (oficinaError || !oficina) {
+      return { status: 'error', message: 'Não foi possível identificar a oficina da sessão.' };
+    }
+    const { data, error } = (await withTimeout(
+      getSupabase()
+        .from('oficinas')
+        .update({ saldo_inicial_caixa })
+        .eq('id', oficina.id)
+        .select('saldo_inicial_caixa')
+        .single()
+    )) as QueryResult<OficinaSaldoRow>;
+    if (error) {
+      if (saldoInicialAusente(error.message)) {
+        return { status: 'error', message: 'Configuração disponível após aplicar a migration 0029 no TESTE.' };
+      }
+      const lower = error.message.toLowerCase();
+      // Recusa da RLS aparece de duas formas: mensagem de policy (WITH CHECK) ou
+      // 0 linhas atualizadas (USING não casou → .single() falha em coerção).
+      // Como o SELECT do id acima FUNCIONOU (todos os papéis leem a oficina),
+      // 0 linhas no UPDATE significa exatamente "papel sem permissão".
+      if (
+        lower.includes('permission') || lower.includes('policy') || lower.includes('rls') ||
+        lower.includes('pgrst116') || lower.includes('0 rows') || lower.includes('coerce')
+      ) {
+        return { status: 'error', message: 'Somente dono ou gerente pode alterar o saldo inicial de caixa.' };
+      }
+      return { status: 'error', message: 'Não foi possível salvar o saldo inicial de caixa.' };
+    }
+    if (!data) return { status: 'error', message: 'Não foi possível salvar o saldo inicial de caixa.' };
+    return { status: 'success', data: normalizarSaldo(Number(data.saldo_inicial_caixa)) };
+  } catch (error) {
+    return {
+      status: 'error',
+      message: error instanceof Error ? error.message : 'Não foi possível salvar o saldo inicial de caixa.',
+    };
   }
 }
 

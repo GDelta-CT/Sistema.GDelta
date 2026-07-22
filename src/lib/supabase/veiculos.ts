@@ -54,6 +54,18 @@ export function normalizarPlaca(crua: string): string {
   return (crua || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
+// A coluna `placa` é varchar(8) no banco (migration 0004). Validar AQUI evita
+// que um insert/update estoure o limite e devolva erro cru do Postgres em inglês.
+const PLACA_MIN = 7;
+const PLACA_MAX = 8;
+
+/** Valida a placa JÁ normalizada. Devolve a mensagem de erro em PT-BR, ou null se ok. */
+function validarPlaca(placa: string): string | null {
+  if (placa.length < PLACA_MIN) return 'Placa inválida (confira os 7 caracteres).';
+  if (placa.length > PLACA_MAX) return `Placa inválida: no máximo ${PLACA_MAX} letras e números (você digitou ${placa.length}).`;
+  return null;
+}
+
 /** Chassi (VIN): maiúsculas, só letras/números, no máx. 17 caracteres. */
 export function normalizarChassi(s: string): string {
   return (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17);
@@ -92,7 +104,8 @@ export async function listarVeiculos(): Promise<FetchState<VeiculoComCliente[]>>
 /** Busca-antes-de-criar: procura um veículo pela placa (já normalizada). */
 export async function buscarVeiculoPorPlaca(placaCrua: string): Promise<FetchState<Veiculo | null>> {
   const placa = normalizarPlaca(placaCrua);
-  if (placa.length < 7) return { status: 'error', message: 'Placa inválida (confira os 7 caracteres).' };
+  const erroPlaca = validarPlaca(placa);
+  if (erroPlaca) return { status: 'error', message: erroPlaca };
   try {
     const { data, error } = (await withTimeout(
       getSupabase().from('veiculos').select(COLS).eq('placa', placa).maybeSingle()
@@ -130,7 +143,8 @@ export async function buscarPlacaExterna(
   | { status: 'error'; message: string }
 > {
   const placa = normalizarPlaca(placaCrua);
-  if (placa.length < 7) return { status: 'error', message: 'Placa inválida (confira os 7 caracteres).' };
+  const erroPlaca = validarPlaca(placa);
+  if (erroPlaca) return { status: 'error', message: erroPlaca };
   if (DEMO) return { status: 'nao_configurado' };
   try {
     const resp = await withTimeout(fetch(`/api/placa?placa=${encodeURIComponent(placa)}`));
@@ -164,7 +178,8 @@ export type VeiculoInput = {
 
 export async function criarVeiculo(input: VeiculoInput): Promise<FetchState<Veiculo>> {
   const placa = normalizarPlaca(input.placa);
-  if (placa.length < 7) return { status: 'error', message: 'Placa inválida (confira os 7 caracteres).' };
+  const erroPlaca = validarPlaca(placa);
+  if (erroPlaca) return { status: 'error', message: erroPlaca };
   // REGRA DO FUNDADOR: todo carro nasce amarrado a um cliente — sem dono não há
   // como saber de quem é o carro no pátio. Validação no ponto único de criação.
   if (!input.cliente_id) return { status: 'error', message: 'Escolha o cliente dono do carro (todo veículo precisa de dono).' };
@@ -200,7 +215,12 @@ export async function criarVeiculo(input: VeiculoInput): Promise<FetchState<Veic
 
 export async function atualizarVeiculo(id: string, input: Partial<VeiculoInput>): Promise<FetchState<Veiculo>> {
   const patch: Record<string, unknown> = {};
-  if (input.placa !== undefined) patch.placa = normalizarPlaca(input.placa);
+  if (input.placa !== undefined) {
+    const placa = normalizarPlaca(input.placa);
+    const erroPlaca = validarPlaca(placa);
+    if (erroPlaca) return { status: 'error', message: erroPlaca };
+    patch.placa = placa;
+  }
   if (input.cliente_id !== undefined) patch.cliente_id = input.cliente_id;
   if (input.marca !== undefined) patch.marca = input.marca?.trim() || null;
   if (input.modelo !== undefined) patch.modelo = input.modelo?.trim() || null;

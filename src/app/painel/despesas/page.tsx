@@ -19,6 +19,8 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ArcoProporcao } from '@/components/ui/arco-proporcao';
+import { SeletorPeriodo } from '@/components/ui/seletor-periodo';
+import { FRASE_PERIODO, type Periodo } from '@/lib/periodo';
 import { DEMO } from '@/lib/demo/mode';
 import {
   carregarDespesas,
@@ -34,6 +36,14 @@ import { Plus } from '@phosphor-icons/react';
 
 /** Categorias comuns — clique preenche (menos digitação). */
 const CATEGORIAS_RAPIDAS = ['Aluguel', 'Energia', 'Água', 'Material', 'Marketing', 'Salário', 'Contador', 'Internet'];
+
+/** Título do estado vazio por período (frase natural em PT-BR). */
+const TITULO_VAZIO_PERIODO: Record<Periodo, string> = {
+  mes_atual: 'Nenhuma despesa este mês',
+  mes_anterior: 'Nenhuma despesa no mês passado',
+  ultimos_90: 'Nenhuma despesa nos últimos 90 dias',
+  tudo: 'Nenhuma despesa lançada ainda',
+};
 
 type Estado = 'carregando' | 'pronto';
 
@@ -173,16 +183,25 @@ export default function DespesasPage() {
   const [estado, setEstado] = useState<Estado>('carregando');
   // FAIL-SOFT: carregarDespesas nunca lança; guardamos o resumo completo.
   const [resumo, setResumo] = useState<ResumoDespesas | null>(null);
+  // Período das pills (default: Este mês — a leitura do dia a dia).
+  const [periodo, setPeriodo] = useState<Periodo>('mes_atual');
 
-  const carregar = useCallback(async () => {
-    const dados = await carregarDespesas();
+  const carregar = useCallback(async (p: Periodo) => {
+    const dados = await carregarDespesas(p);
     setResumo(dados);
     setEstado('pronto');
   }, []);
 
+  // Guard de sessão + recarga a cada troca de período.
   useEffect(() => {
-    guardarSessao(router, () => carregar());
-  }, [router, carregar]);
+    guardarSessao(router, () => carregar(periodo));
+  }, [router, carregar, periodo]);
+
+  // Troca o período: volta ao skeleton e recarrega o recorte novo.
+  const trocarPeriodo = useCallback((p: Periodo) => {
+    setEstado('carregando');
+    setPeriodo(p);
+  }, []);
 
   // Formulário "Lançar despesa" — o que faltava: a tela só mostrava, não deixava
   // lançar. Menos digitação: categoria por chips, competência = hoje (default do
@@ -215,7 +234,7 @@ export default function DespesasPage() {
       setFCategoria('');
       setFRecorrente(false);
       setAberto(false);
-      await carregar();
+      await carregar(periodo);
     } else {
       setAvisoDespesa({ tom: DEMO ? 'info' : 'erro', texto: r.message });
     }
@@ -237,6 +256,9 @@ export default function DespesasPage() {
         descricao="Os gastos operacionais da oficina por competência — fixas (aluguel, software) e variáveis (caixa), agrupadas por categoria. É o que alimenta a linha de Despesas Operacionais da DRE."
         acao={<VoltarPainel />}
       />
+
+      {/* Período do recorte: tudo abaixo (arco, total, categorias) é do período. */}
+      <SeletorPeriodo periodo={periodo} aoTrocar={trocarPeriodo} className="mb-6" />
 
       {/* LANÇAR DESPESA — a ação principal da tela (era o que faltava: só mostrava). */}
       <section className="mb-6 overflow-hidden rounded-panel border border-primary/25 bg-surface-raised shadow-sm">
@@ -364,7 +386,7 @@ export default function DespesasPage() {
         <div className="flex items-center justify-between gap-3">
           <h2 className="inline-flex items-center gap-2 text-small font-medium text-fg">
             <ChartDonut size={18} weight="duotone" aria-hidden className="text-primary" />
-            Fixas × variáveis
+            Fixas × variáveis · {FRASE_PERIODO[periodo]}
           </h2>
           <span className="font-numeric text-caption tabular-nums text-fg-subtle">
             {qtdTotal} {qtdTotal === 1 ? 'lançamento' : 'lançamentos'}
@@ -419,7 +441,7 @@ export default function DespesasPage() {
           <Wallet size={18} weight="duotone" aria-hidden className="text-primary" />
           <span className="text-small text-fg-muted">
             <span className="font-numeric font-semibold text-fg">{qtdTotal}</span>{' '}
-            {qtdTotal === 1 ? 'despesa lançada' : 'despesas lançadas'}
+            {qtdTotal === 1 ? 'despesa lançada' : 'despesas lançadas'} · {FRASE_PERIODO[periodo]}
           </span>
         </span>
         <span className="inline-flex items-baseline gap-2 text-small text-fg-muted">
@@ -440,8 +462,12 @@ export default function DespesasPage() {
       ) : !temDados ? (
         <EmptyState
           icon={Wallet}
-          titulo="Nenhuma despesa lançada ainda"
-          descricao="Quando os gastos operacionais forem registrados (aluguel, energia, material, marketing), eles aparecem aqui — somados por tipo e agrupados por categoria."
+          titulo={TITULO_VAZIO_PERIODO[periodo]}
+          descricao={
+            periodo === 'tudo'
+              ? 'Quando os gastos operacionais forem registrados (aluguel, energia, material, marketing), eles aparecem aqui — somados por tipo e agrupados por categoria.'
+              : 'Não há lançamentos com competência neste período. Troque para "Tudo" para ver o histórico completo, ou lance uma despesa nova acima.'
+          }
         />
       ) : (
         <div className="space-y-6">
@@ -469,9 +495,10 @@ export default function DespesasPage() {
           </>
         ) : (
           <>
-            As despesas são lidas por competência (o mês a que o gasto pertence), somadas por tipo
-            (fixa × variável) e agrupadas por categoria. Os mesmos números alimentam a linha de
-            Despesas Operacionais da DRE.
+            As despesas são lidas por competência (o mês a que o gasto pertence), recortadas pelo
+            período selecionado ({FRASE_PERIODO[periodo]}), somadas por tipo (fixa × variável) e
+            agrupadas por categoria. Os mesmos números alimentam a linha de Despesas Operacionais
+            da DRE.
           </>
         )}
       </p>

@@ -5,48 +5,53 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
-   Eita Gestão — Design Tokens (rebrand para a família "Eita" da GDelta)
-   Linguagem visual do Eita Peças: marca verde-floresta #09732E, neutros CINZA
-   PURO (croma 0), fontes Figtree + Geist Mono, raio base 0.499rem.
-   REGRA DURA preservada: o SEMÁFORO financeiro (success/warning/danger) é
-   DISTINTO da marca — o success é um verde CLARAMENTE mais aceso que o verde de
-   botão, o warning é âmbar (novo) e o danger é o destructive do Eita.
-   Contraste APCA revalidado (ver relatório). Arquitetura de tokens preservada.
+   Eita Gestão — Design Tokens (design system oficial do grupo Eita / GDelta)
+   Fonte de verdade: skill eita-design. Marca = ÂMBAR #D98B2A, o ÚNICO acento;
+   base escura de metal (iron #1C1F24 / steel #2E3440 / zinc #4C5464), branco
+   quente #F4F2EE. Fontes: Space Grotesk (display) + Inter (corpo) + JetBrains
+   Mono (numérico). Raio base 0.499rem preservado (≈8px control / 12px card,
+   igual ao Eita). REGRA DURA preservada: o SEMÁFORO financeiro (success/
+   warning/danger) é DISTINTO da marca — o warning é claramente mais CLARO e
+   AMARELO (L 0.82+, hue 82°) que o âmbar de marca (L 0.70, hue 66°); verde e
+   vermelho só para estado. Texto sobre âmbar é SEMPRE escuro (iron), como no
+   Eita Peças. Arquitetura de tokens preservada (nomes intactos).
    ============================================================================ */
 
 :root {
-  /* Marca = verde-floresta #09732E ≈ oklch(0.482 0.134 149). */
-  --brand-hue: 149deg;
-  --brand-chroma: 0.134;
+  /* Marca = âmbar Eita #D98B2A ≈ oklch(0.702 0.141 66.5). */
+  --brand-hue: 66.5deg;
+  --brand-chroma: 0.141;
 }
 
 :root {
-  /* Ramp da MARCA (verde-floresta). 600 = #09732E (fill de botão). */
-  --primary-50:  oklch(0.965 0.018 var(--brand-hue));
-  --primary-100: oklch(0.930 0.038 var(--brand-hue));
-  --primary-200: oklch(0.870 0.062 var(--brand-hue));
-  --primary-300: oklch(0.780 0.092 var(--brand-hue));
-  --primary-400: oklch(0.660 0.118 var(--brand-hue));
-  --primary-500: oklch(0.565 0.128 var(--brand-hue));
-  --primary-600: oklch(0.482 0.134 var(--brand-hue));
-  --primary-700: oklch(0.430 0.122 var(--brand-hue));
-  --primary-800: oklch(0.350 0.098 var(--brand-hue));
-  --primary-900: oklch(0.280 0.076 var(--brand-hue));
-  --primary-950: oklch(0.200 0.056 var(--brand-hue));
+  /* Ramp da MARCA (âmbar Eita). 600 = #D98B2A (CTA); 700 = #B87322 (press);
+     800 = #A0631C (press no tema claro). */
+  --primary-50:  oklch(0.965 0.020 var(--brand-hue));
+  --primary-100: oklch(0.930 0.045 var(--brand-hue));
+  --primary-200: oklch(0.880 0.070 var(--brand-hue));
+  --primary-300: oklch(0.820 0.100 var(--brand-hue));
+  --primary-400: oklch(0.760 0.125 var(--brand-hue));
+  --primary-500: oklch(0.743 0.132 var(--brand-hue));
+  --primary-600: oklch(0.702 0.141 var(--brand-hue));
+  --primary-700: oklch(0.617 0.125 var(--brand-hue));
+  --primary-800: oklch(0.555 0.113 var(--brand-hue));
+  --primary-900: oklch(0.450 0.090 var(--brand-hue));
+  --primary-950: oklch(0.320 0.062 var(--brand-hue));
 
-  /* Neutros CINZA PURO (croma 0), como o Eita Peças. */
+  /* Neutros METAL do Eita: claros QUENTES (família do branco #F4F2EE, hue ~85°)
+     e escuros FRIOS (família iron/steel/zinc, hue ~262°). */
   --neutral-0:   oklch(1.000 0 0);
-  --neutral-50:  oklch(0.985 0 0);
-  --neutral-100: oklch(0.970 0 0);
-  --neutral-200: oklch(0.922 0 0);
-  --neutral-300: oklch(0.870 0 0);
-  --neutral-400: oklch(0.708 0 0);
-  --neutral-500: oklch(0.556 0 0);
-  --neutral-600: oklch(0.440 0 0);
-  --neutral-700: oklch(0.340 0 0);
-  --neutral-800: oklch(0.270 0 0);
-  --neutral-900: oklch(0.205 0 0);
-  --neutral-950: oklch(0.145 0 0);
+  --neutral-50:  oklch(0.985 0.004 91deg);  /* #FBFAF7 */
+  --neutral-100: oklch(0.962 0.006 85deg);  /* #F4F2EE branco Eita */
+  --neutral-200: oklch(0.932 0.010 82deg);  /* #ECE8E1 */
+  --neutral-300: oklch(0.870 0.010 82deg);
+  --neutral-400: oklch(0.708 0.012 262deg);
+  --neutral-500: oklch(0.556 0.024 264deg);
+  --neutral-600: oklch(0.445 0.028 264deg); /* #4C5464 zinc */
+  --neutral-700: oklch(0.356 0.026 267deg); /* #363C4A steel-2 */
+  --neutral-800: oklch(0.324 0.023 264deg); /* #2E3440 steel */
+  --neutral-900: oklch(0.238 0.011 261deg); /* #1C1F24 iron */
+  --neutral-950: oklch(0.200 0.009 264deg); /* #14161A iron-deep */
 
   /* SEMÁFORO — distinto da marca. Success = verde ACESO (mais claro/vivo que a
      marca); warning = âmbar; danger = destructive do Eita. */
@@ -64,25 +69,27 @@
   --danger-tint:  oklch(0.96 0.020 27deg);
 }
 
-/* TEMA CLARO */
+/* TEMA CLARO — branco quente do Eita (#F4F2EE); âmbar continua o único acento,
+   rebaixado 1 passo (press #B87322) p/ funcionar também como TEXTO sobre claro,
+   como o --text-price do Eita Peças. */
 :root {
-  --bg:             oklch(0.99 0 0);
-  --bg-subtle:      oklch(0.965 0 0);
-  --surface:        oklch(1.00 0 0);
-  --surface-raised: oklch(1.00 0 0);
-  --surface-sunken: oklch(0.965 0 0);
-  --border:         oklch(0.922 0 0);
-  --border-strong:  oklch(0.870 0 0);
+  --bg:             oklch(0.962 0.006 85deg);  /* #F4F2EE */
+  --bg-subtle:      oklch(0.932 0.010 82deg);  /* #ECE8E1 */
+  --surface:        oklch(1.00 0 0);           /* card branco */
+  --surface-raised: oklch(0.985 0.004 91deg);  /* #FBFAF7 */
+  --surface-sunken: oklch(0.932 0.010 82deg);
+  --border:         oklch(0.238 0.011 261deg / 0.12); /* hairline iron 12% */
+  --border-strong:  oklch(0.238 0.011 261deg / 0.28);
 
-  --fg:        oklch(0.205 0 0);
-  --fg-muted:  oklch(0.505 0 0);
-  --fg-subtle: oklch(0.550 0 0);
+  --fg:        oklch(0.238 0.011 261deg);  /* iron */
+  --fg-muted:  oklch(0.500 0.018 262deg);
+  --fg-subtle: oklch(0.545 0.020 262deg);
 
-  --primary:        oklch(0.482 0.134 var(--brand-hue));
-  --primary-hover:  oklch(0.430 0.122 var(--brand-hue));
-  --primary-active: oklch(0.350 0.098 var(--brand-hue));
-  --on-primary:     oklch(0.985 0 0);
-  --ring:           oklch(0.565 0.128 var(--brand-hue));
+  --primary:        oklch(0.617 0.125 var(--brand-hue)); /* #B87322 */
+  --primary-hover:  oklch(0.555 0.113 var(--brand-hue)); /* #A0631C */
+  --primary-active: oklch(0.450 0.090 var(--brand-hue));
+  --on-primary:     oklch(0.985 0.004 91deg); /* claro sobre âmbar rebaixado */
+  --ring:           oklch(0.702 0.141 var(--brand-hue));
 
   --success:      var(--success-700);
   --success-bg:   var(--success-fill);
@@ -99,34 +106,35 @@
   --shadow-md: 0 4px 12px oklch(0 0 0 / 0.10), 0 2px 4px oklch(0 0 0 / 0.06);
   --shadow-lg: 0 12px 28px oklch(0 0 0 / 0.12), 0 4px 8px oklch(0 0 0 / 0.08);
   --shadow-xl: 0 24px 56px oklch(0 0 0 / 0.16), 0 8px 16px oklch(0 0 0 / 0.10);
-  --shadow-focus: 0 0 0 3px oklch(0.565 0.128 var(--brand-hue) / 0.40);
+  --shadow-focus: 0 0 0 3px oklch(0.702 0.141 var(--brand-hue) / 0.40);
 }
 
-/* TEMA ESCURO — neutros cinza puro do Eita (bg 0.20, card 0.23). */
+/* TEMA ESCURO (padrão "modo oficina") — metal do Eita: fundo iron #1C1F24,
+   card steel #2E3440, elevado steel-2 #363C4A, poço iron-deep #14161A. */
 .dark,
 [data-theme="dark"] {
-  --bg:             oklch(0.20 0 0);
-  --bg-subtle:      oklch(0.16 0 0);
-  --surface:        oklch(0.23 0 0);
-  --surface-raised: oklch(0.26 0 0);
-  --surface-sunken: oklch(0.16 0 0);
-  --border:         oklch(0.30 0 0);
-  --border-strong:  oklch(0.38 0 0);
+  --bg:             oklch(0.238 0.011 261deg);  /* iron */
+  --bg-subtle:      oklch(0.200 0.009 264deg);  /* iron-deep */
+  --surface:        oklch(0.324 0.023 264deg);  /* steel */
+  --surface-raised: oklch(0.356 0.026 267deg);  /* steel-2 */
+  --surface-sunken: oklch(0.200 0.009 264deg);  /* iron-deep */
+  --border:         oklch(0.445 0.028 264deg / 0.35); /* zinc-soft */
+  --border-strong:  oklch(0.445 0.028 264deg);        /* zinc */
 
-  --fg:        oklch(0.985 0 0);
-  /* APCA: sobre surface(0.23) qualquer cinza < ~0.77 fica < Lc 60; muted/subtle
-     sobem p/ passar mantendo a hierarquia fg > muted > subtle. */
-  --fg-muted:  oklch(0.82 0 0);
-  --fg-subtle: oklch(0.78 0 0);
+  --fg:        oklch(0.962 0.006 85deg); /* branco quente #F4F2EE */
+  /* APCA: sobre surface(0.324) muted/subtle sobem p/ passar mantendo a
+     hierarquia fg > muted > subtle (mesma régua do tema anterior). */
+  --fg-muted:  oklch(0.84 0.006 85deg);
+  --fg-subtle: oklch(0.80 0.006 85deg);
 
-  /* Marca no escuro: verde clareado o suficiente p/ o rótulo branco do botão
-     passar (Lc ~-64) SEM colidir com o success aceso (0.80). Ver relatório: o
-     token --primary é fill+texto; priorizamos o botão (papel primário). */
-  --primary:        oklch(0.62 0.120 var(--brand-hue));
-  --primary-hover:  oklch(0.56 0.118 var(--brand-hue));
-  --primary-active: oklch(0.49 0.130 var(--brand-hue));
-  --on-primary:     oklch(0.985 0 0);
-  --ring:           oklch(0.62 0.120 var(--brand-hue));
+  /* Marca no escuro: o âmbar #D98B2A puro — brilha sobre iron/steel. Texto
+     sobre âmbar é ESCURO (iron), regra do Eita (--cta-text): branco sobre
+     âmbar não passa contraste. */
+  --primary:        oklch(0.702 0.141 var(--brand-hue)); /* #D98B2A */
+  --primary-hover:  oklch(0.743 0.132 var(--brand-hue)); /* #E39A45 */
+  --primary-active: oklch(0.617 0.125 var(--brand-hue)); /* #B87322 */
+  --on-primary:     oklch(0.238 0.011 261deg);           /* iron */
+  --ring:           oklch(0.702 0.141 var(--brand-hue));
 
   /* Success ACESO (0.80) — inconfundivelmente mais brilhante que a marca. */
   --success:      oklch(0.80 0.170 152deg);

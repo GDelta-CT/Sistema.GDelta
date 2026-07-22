@@ -9,11 +9,15 @@
  * títulos, mais o total de cada lado. O banco faz a classificação; o app só
  * organiza e apresenta — sem recriar a regra de faixa (sem digitação dupla).
  *
- * FAIL-SOFT TOTAL (igual ./dre.ts, ./kpis.ts, ./patio.ts e ./tinta.ts): este
- * módulo NUNCA lança. A leitura é feita dentro de try/catch e, em qualquer
- * falha (view inexistente — 0019 ainda não aplicada no TEST —, token ausente,
- * RLS, timeout), degrada para vazio/zerado. A tela renderiza mesmo com banco
- * vazio ou sem sessão — só mostra "aguardando dados".
+ * FAIL-SOFT com LEITURA HONESTA (padrão ./fluxo.ts e ./fornecedores.ts): este
+ * módulo NUNCA lança, mas distingue os três cenários de aging zerado:
+ *  - FONTE AUSENTE (view `v_aging` inexistente — 0019 não aplicada) →
+ *    `aguardandoDados: true`, estado vazio honesto;
+ *  - ERRO TRANSITÓRIO (timeout/rede/token) → `erroTransitorio: true`, e a tela
+ *    diz "não foi possível atualizar" com nova tentativa — NUNCA afirma "ainda
+ *    não há títulos" sobre um zero que não é real (informação financeira);
+ *  - VAZIO REAL (view ok, zero títulos em aberto) → `aguardandoDados: true`,
+ *    estado vazio honesto.
  *
  * O oficina_id NUNCA é enviado — a RLS isola por oficina via JWT (a view tem
  * security_invoker, herda a RLS das tabelas base).
@@ -64,12 +68,25 @@ export const ROTULO_FAIXA: Record<FaixaAging, string> = {
   '60+': '60+ dias',
 };
 
-/** Linha de apoio de cada faixa (uma frase de contexto honesto). */
-export const AJUDA_FAIXA: Record<FaixaAging, string> = {
-  a_vencer: 'Dentro do prazo — vence hoje ou no futuro.',
-  '1-30': 'Vencido há até 30 dias — cobrar/negociar logo.',
-  '31-60': 'Vencido entre 31 e 60 dias — risco crescendo.',
-  '60+': 'Vencido há mais de 60 dias — provisão de risco alta.',
+/**
+ * Linha de apoio de cada faixa, POR LADO — a ação sugerida muda de dono:
+ *  - `receber`: o dinheiro é da oficina → a ação é COBRAR o cliente;
+ *  - `pagar`: a dívida é da PRÓPRIA oficina → a ação é PRIORIZAR/NEGOCIAR o
+ *    pagamento (nunca "cobrar", que trataria a dívida como crédito).
+ */
+export const AJUDA_FAIXA: Record<LadoAging, Record<FaixaAging, string>> = {
+  receber: {
+    a_vencer: 'Dentro do prazo — vence hoje ou no futuro.',
+    '1-30': 'Vencido há até 30 dias — cobre o cliente logo.',
+    '31-60': 'Vencido entre 31 e 60 dias — intensifique a cobrança; risco crescendo.',
+    '60+': 'Vencido há mais de 60 dias — provisão de risco alta.',
+  },
+  pagar: {
+    a_vencer: 'Dentro do prazo — vence hoje ou no futuro.',
+    '1-30': 'Vencido há até 30 dias — priorize este pagamento ou renegocie o prazo.',
+    '31-60': 'Vencido entre 31 e 60 dias — negocie antes de juros e multa crescerem.',
+    '60+': 'Vencido há mais de 60 dias — dívida crítica; renegocie com o fornecedor.',
+  },
 };
 
 /** Rótulo PT-BR de cada lado. */
@@ -117,9 +134,17 @@ export type Aging = {
    * `true` quando a fonte (`v_aging`) ainda não está disponível sem aplicar a
    * migration 0019 no TEST, OU quando não há NENHUM título em aberto. A tela
    * mostra "aguardando dados", não um erro. (Sem títulos = nada para envelhecer
-   * ainda; o estado vazio honesto cobre os dois casos.)
+   * ainda; o estado vazio honesto cobre os dois casos.) Fica `false` num erro
+   * transitório — nesse caso quem manda é `erroTransitorio`.
    */
   aguardandoDados: boolean;
+  /**
+   * `true` quando a leitura falhou por motivo TRANSITÓRIO (timeout/rede/token):
+   * o zero NÃO é vazio real — a tela deve dizer "não foi possível atualizar",
+   * jamais "ainda não há títulos". OPCIONAL porque o dataset demo monta Aging
+   * sem ele; `carregarAging` sempre preenche.
+   */
+  erroTransitorio?: boolean;
   /** Total de títulos em aberto lidos da view (transparência da medição). */
   qtdTitulos: number;
 };
@@ -160,16 +185,59 @@ type AgingLinha = {
   valor: number;
 };
 
-/** Lê a view de aging — fail-soft (retorna []). */
-async function lerAging(): Promise<AgingLinha[]> {
+/**
+ * Código/texto PostgREST de relação/coluna inexistente (objeto não criado).
+ * DELIBERADAMENTE estreito (achado M2 da revisão): 'relation'/'not exist'
+ * soltos casariam "permission denied for relation X" e erro de grant viraria
+ * "aguardando dados" — o zero desonesto de volta.
+ */
+function ehFonteAusente(message: string): boolean {
+  const m = message.toLowerCase();
+  return (
+    m.includes('does not exist') ||
+    m.includes('could not find') ||
+    m.includes('schema cache') ||
+    m.includes('42p01') // undefined_table
+  );
+}
+
+/**
+ * Resultado da leitura — três cenários distintos de aging zerado:
+ *  - `fonteAusente`: a view não existe (0019 não aplicada) → "aguardando dados";
+ *  - `erroTransitorio`: timeout/rede/token/erro inesperado → "tente de novo"
+ *    (NUNCA "ainda não há títulos": o zero de erro não é zero real);
+ *  - ambos `false` com linhas vazias: vazio REAL (view ok, sem títulos).
+ */
+type LeituraAging = {
+  linhas: AgingLinha[];
+  fonteAusente: boolean;
+  erroTransitorio: boolean;
+};
+
+/**
+ * Lê a view de aging — fail-soft com leitura honesta: nunca lança; distingue
+ * fonte ausente × erro transitório × vazio real (padrão ./fluxo.ts).
+ */
+async function lerAging(): Promise<LeituraAging> {
   try {
     const { data, error } = (await withTimeout(
       getSupabase().from('v_aging').select('lado, faixa, valor')
     )) as QueryResult<AgingLinha[]>;
-    if (error || !data) return [];
-    return data;
+    if (error) {
+      // Só a classificação de fonte ausente usa o texto do PostgREST — o caminho
+      // feliz não depende de parse. Qualquer outro erro é transitório: o zero
+      // NÃO é "sem títulos", a tela pede nova tentativa.
+      if (ehFonteAusente(error.message)) {
+        return { linhas: [], fonteAusente: true, erroTransitorio: false };
+      }
+      return { linhas: [], fonteAusente: false, erroTransitorio: true };
+    }
+    // Sucesso: `data` vazio = vazio REAL (view existe, sem títulos em aberto).
+    if (!data) return { linhas: [], fonteAusente: false, erroTransitorio: false };
+    return { linhas: data, fonteAusente: false, erroTransitorio: false };
   } catch {
-    return [];
+    // Timeout / rede / token: falha TRANSITÓRIA — pedir nova tentativa.
+    return { linhas: [], fonteAusente: false, erroTransitorio: true };
   }
 }
 
@@ -218,8 +286,9 @@ function montarLado(lado: LadoAging, linhas: AgingLinha[]): LadoResultado {
   return { lado, faixas, total, qtd, vencido, perigo };
 }
 
-/** Monta o Aging inteiro a partir das linhas cruas da view. */
-function montarAging(linhas: AgingLinha[]): Aging {
+/** Monta o Aging inteiro a partir da leitura honesta da view. */
+function montarAging(leitura: LeituraAging): Aging {
+  const { linhas } = leitura;
   const lados: LadoResultado[] = ORDEM_LADOS.map((lado) =>
     montarLado(
       lado,
@@ -231,22 +300,26 @@ function montarAging(linhas: AgingLinha[]): Aging {
 
   return {
     lados,
-    // Sem nenhuma linha: ou a view não existe (0019 não aplicada) ou não há
-    // título em aberto. Em ambos os casos não há aging para mostrar — estado
-    // vazio honesto, nunca um erro.
-    aguardandoDados: qtdTitulos === 0,
+    // Sem nenhuma linha E sem erro: ou a view não existe (0019 não aplicada) ou
+    // não há título em aberto — estado vazio honesto. Num erro transitório o
+    // zero NÃO é vazio real: quem manda é `erroTransitorio` (a tela pede nova
+    // tentativa em vez de afirmar "ainda não há títulos").
+    aguardandoDados: !leitura.erroTransitorio && qtdTitulos === 0,
+    erroTransitorio: leitura.erroTransitorio,
     qtdTitulos,
   };
 }
 
 /**
- * Carrega o Aging inteiro a partir da view `v_aging`. FAIL-SOFT TOTAL: jamais
- * lança; a leitura degrada para vazio. Quando a fonte ainda não existe (0019
- * sem aplicar no TEST) ou não há títulos em aberto, devolve a estrutura completa
- * com os dois lados zerados e `aguardandoDados: true`.
+ * Carrega o Aging inteiro a partir da view `v_aging`. FAIL-SOFT com leitura
+ * honesta: jamais lança. Quando a fonte ainda não existe (0019 sem aplicar no
+ * TEST) ou não há títulos em aberto, devolve a estrutura completa com os dois
+ * lados zerados e `aguardandoDados: true`; quando a leitura falha por rede/
+ * timeout, devolve `erroTransitorio: true` — a tela pede nova tentativa em vez
+ * de afirmar "ainda não há títulos".
  *
  * Sempre devolve os dois lados com as 4 faixas, para a tela renderizar em
- * qualquer cenário (banco vazio, sem token, view ausente).
+ * qualquer cenário (banco vazio, sem token, view ausente, erro transitório).
  */
 export async function carregarAging(): Promise<Aging> {
   // MODO DEMO: aging dos dois lados (receber × pagar) por faixa, do dataset.
@@ -254,6 +327,5 @@ export async function carregarAging(): Promise<Aging> {
     const { AGING_DEMO } = await import('@/lib/demo/dataset');
     return AGING_DEMO;
   }
-  const linhas = await lerAging();
-  return montarAging(linhas);
+  return montarAging(await lerAging());
 }

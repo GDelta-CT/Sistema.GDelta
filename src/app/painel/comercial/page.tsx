@@ -8,8 +8,10 @@
  * aprovados), o recorte por CANAL (Seguradora × Particular × Cooperativa) e o
  * FUNIL por status. Tudo derivado dos orçamentos que JÁ existem — fail-soft.
  *
- * Estados tratados: carregando (skeleton) · vazio (sem orçamentos) · pronto. Não
- * há ramo de "erro" porque a camada de dados degrada para vazio (nunca lança).
+ * Estados tratados: carregando (skeleton) · erro transitório (painel "não foi
+ * possível atualizar" + Tentar de novo) · vazio (sem orçamentos) · pronto. A
+ * camada de dados nunca lança, mas sinaliza `erroTransitorio` quando a leitura
+ * falha por rede/timeout — a tela NUNCA afirma "sem orçamentos" nesse caso.
  *
  * Mesma qualidade/estrutura da tela de KPIs: PageHeader + VoltarPainel, banda de
  * resumo, grid de cards com acento por status, só tokens (sem cor crua, sem emoji).
@@ -26,15 +28,20 @@ import {
   Warning,
   XCircle,
   Clock,
+  CloudWarning,
+  ArrowClockwise,
   type Icon,
 } from '@phosphor-icons/react';
 import { guardarSessao } from '@/lib/demo/session';
+import { DEMO } from '@/lib/demo/mode';
 import { PainelSkeleton } from '@/components/skeleton';
 import { PageHeader } from '@/components/ui/page-header';
 import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StatusChip } from '@/components/ui/status-chip';
 import { Medidor } from '@/components/ui/medidor';
+import { SeletorPeriodo } from '@/components/ui/seletor-periodo';
+import { FRASE_PERIODO, type Periodo } from '@/lib/periodo';
 import { statusOrcamento, tipoCliente, type ChipTone } from '@/lib/status';
 import {
   avaliarKpi,
@@ -117,7 +124,14 @@ const ICONE_STATUS: Record<KpiStatus, Icon> = {
  * preenche a conversão real; o semáforo compara com a meta via `avaliarKpi`
  * (mesma régua dos KPIs: ≥ meta acende verde, a 10% dela âmbar, abaixo vermelho).
  */
-function CardConversao({ pipeline }: { pipeline: PipelineComercial }) {
+function CardConversao({
+  pipeline,
+  frasePeriodo,
+}: {
+  pipeline: PipelineComercial;
+  /** O período por extenso ("este mês") — agregados agora são DO PERÍODO. */
+  frasePeriodo: string;
+}) {
   const decidido = pipeline.decididos > 0;
   const status: KpiStatus = decidido
     ? avaliarKpi(pipeline.conversaoPct, { sentido: 'maior', alvo: META_CONVERSAO_PCT }).status
@@ -131,7 +145,9 @@ function CardConversao({ pipeline }: { pipeline: PipelineComercial }) {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Target size={18} weight="duotone" aria-hidden className="text-primary" />
-          <h2 className="text-small font-medium leading-snug text-fg">Taxa de conversão</h2>
+          <h2 className="text-small font-medium leading-snug text-fg">
+            Conversão · {frasePeriodo}
+          </h2>
         </div>
         {/* Semáforo com ícone + label (a cor nunca é o único portador). */}
         <StatusChip tone={TOM_STATUS[status]} icon={IconeChip}>
@@ -301,41 +317,98 @@ function CardCanal({ recorte }: { recorte: RecorteCanal }) {
 export default function ComercialPage() {
   const router = useRouter();
   const [estado, setEstado] = useState<Estado>('carregando');
-  // FAIL-SOFT: carregarPipeline nunca lança; vem zerado (temDados:false) se vazio.
+  // FAIL-SOFT: carregarPipeline nunca lança; vem zerado (temDados:false) se
+  // vazio, e com erroTransitorio:true quando a leitura falhou por rede/timeout.
   const [pipeline, setPipeline] = useState<PipelineComercial | null>(null);
+  // Período das pills (default: Este mês) — TODOS os agregados são do período.
+  // Em DEMO, o dataset é um retrato all-time que IGNORA o recorte: a pill nasce
+  // em "Tudo" para o rótulo bater com o dado (achado M1 da revisão — "este mês"
+  // sobre números de junho era mentira visível num pitch).
+  const [periodo, setPeriodo] = useState<Periodo>(DEMO ? 'tudo' : 'mes_atual');
 
-  const carregar = useCallback(async () => {
-    const dados = await carregarPipeline();
+  const carregar = useCallback(async (p: Periodo) => {
+    const dados = await carregarPipeline(p);
     setPipeline(dados);
     setEstado('pronto');
   }, []);
 
+  // Guard de sessão + recarga a cada troca de período.
   useEffect(() => {
-    guardarSessao(router, () => carregar());
-  }, [router, carregar]);
+    guardarSessao(router, () => carregar(periodo));
+  }, [router, carregar, periodo]);
+
+  // Troca o período: volta ao skeleton e recarrega o recorte novo.
+  const trocarPeriodo = useCallback((p: Periodo) => {
+    setEstado('carregando');
+    setPeriodo(p);
+  }, []);
+
+  // Tentar de novo após um erro transitório: recarrega o MESMO período atual.
+  const recarregar = useCallback(() => {
+    setEstado('carregando');
+    carregar(periodo);
+  }, [carregar, periodo]);
 
   if (estado === 'carregando' || !pipeline) {
     return <PainelSkeleton maxWidth="max-w-5xl" />;
   }
 
+  const frase = FRASE_PERIODO[periodo];
+
   const cabecalho = (
-    <PageHeader
-      overline="Eita Gestão · Comercial"
-      titulo="Funil comercial"
-      descricao="O funil dos seus orçamentos — conversão, ticket médio e o recorte por canal, direto do que você já orça."
-      acao={<VoltarPainel />}
-    />
+    <>
+      <PageHeader
+        overline="Eita Gestão · Comercial"
+        titulo="Funil comercial"
+        descricao="O funil dos seus orçamentos — conversão, ticket médio e o recorte por canal, direto do que você já orça. Os números são do período selecionado."
+        acao={<VoltarPainel />}
+      />
+      {/* Período do recorte: conversão, ticket, funil e canais são DO período. */}
+      <SeletorPeriodo periodo={periodo} aoTrocar={trocarPeriodo} className="mb-6" />
+    </>
   );
 
-  // ESTADO VAZIO: nenhum orçamento ainda (banco vazio / sem sessão / fonte off).
+  // ERRO TRANSITÓRIO: a leitura falhou (timeout/rede/token) — o zero NÃO é
+  // "sem orçamentos". Dizemos a verdade e oferecemos tentar de novo; as pills
+  // seguem visíveis para o usuário trocar o recorte se quiser.
+  if (pipeline.erroTransitorio) {
+    return (
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+        {cabecalho}
+        <EmptyState
+          icon={CloudWarning}
+          titulo="Não foi possível atualizar agora"
+          descricao="O funil comercial não pôde ser carregado (conexão instável ou tempo esgotado). Isso não significa que você está sem orçamentos — é só uma falha temporária. Tente de novo."
+          acao={
+            <button
+              type="button"
+              onClick={recarregar}
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border bg-surface px-4 py-2 text-small font-medium text-fg transition-colors duration-150 ease-default hover:border-border-strong hover:text-fg"
+            >
+              <ArrowClockwise size={16} weight="bold" aria-hidden />
+              Tentar de novo
+            </button>
+          }
+        />
+      </main>
+    );
+  }
+
+  // ESTADO VAZIO honesto: nenhum orçamento no período (vazio real ou fonte
+  // ainda ausente no ambiente). As pills continuam visíveis para o usuário
+  // alargar o recorte (ex.: "Tudo").
   if (!pipeline.temDados) {
     return (
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
         {cabecalho}
         <EmptyState
           icon={Target}
-          titulo="Sem orçamentos ainda"
-          descricao="Quando você criar orçamentos, este funil mostra sozinho a taxa de conversão, o ticket médio e a divisão por canal — sem você digitar nada de novo."
+          titulo={periodo === 'tudo' ? 'Sem orçamentos ainda' : `Sem orçamentos criados · ${frase}`}
+          descricao={
+            periodo === 'tudo'
+              ? 'Quando você criar orçamentos, este funil mostra sozinho a taxa de conversão, o ticket médio e a divisão por canal — sem você digitar nada de novo.'
+              : 'Nenhum orçamento foi criado neste período. Troque para "Tudo" para ver o histórico completo do funil.'
+          }
         />
       </main>
     );
@@ -353,7 +426,7 @@ export default function ComercialPage() {
           <Funnel size={18} weight="duotone" aria-hidden className="text-primary" />
           <span className="text-small text-fg-muted">
             <span className="font-numeric font-semibold text-fg">{fmtNum(pipeline.total)}</span>{' '}
-            {pipeline.total === 1 ? 'orçamento' : 'orçamentos'} no total
+            {pipeline.total === 1 ? 'orçamento' : 'orçamentos'} · {frase}
           </span>
         </span>
         <span className="text-small text-fg-subtle">
@@ -368,9 +441,9 @@ export default function ComercialPage() {
 
       {/* Métricas-herói: o MEDIDOR de conversão (assinatura GDelta) + ticket médio. */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <CardConversao pipeline={pipeline} />
+        <CardConversao pipeline={pipeline} frasePeriodo={frase} />
         <CardMetrica
-          titulo="Ticket médio"
+          titulo={`Ticket médio · ${frase}`}
           valor={pipeline.aprovados > 0 ? fmtMoeda(pipeline.ticketMedio) : '—'}
           legenda={
             pipeline.aprovados > 0
@@ -386,7 +459,7 @@ export default function ComercialPage() {
       <section className="mt-8">
         <div className="mb-3 flex items-center gap-2">
           <Funnel size={18} weight="duotone" aria-hidden className="text-fg-muted" />
-          <h2 className="font-display text-h3 text-fg">Funil por status</h2>
+          <h2 className="font-display text-h3 text-fg">Funil por status · {frase}</h2>
         </div>
         <div className="divide-y divide-border rounded-card border border-border bg-surface px-5 py-1 shadow-sm">
           {pipeline.funil.map((etapa) => (
@@ -399,7 +472,7 @@ export default function ComercialPage() {
       <section className="mt-8">
         <div className="mb-3 flex items-center gap-2">
           <Target size={18} weight="duotone" aria-hidden className="text-fg-muted" />
-          <h2 className="font-display text-h3 text-fg">Por canal</h2>
+          <h2 className="font-display text-h3 text-fg">Por canal · {frase}</h2>
         </div>
         {pipeline.canais.length === 0 ? (
           <div className="flex items-center gap-3 rounded-card border border-dashed border-border bg-surface px-5 py-6 text-small text-fg-muted">
@@ -417,7 +490,9 @@ export default function ComercialPage() {
 
       {/* Honestidade de medição: como conversão e ticket são contados. */}
       <p className="mt-8 text-caption leading-relaxed text-fg-subtle">
-        A <span className="text-fg-muted">conversão</span> conta só o que foi decidido (aprovado ou
+        Todos os números são do período selecionado ({frase}), recortado pela data de{' '}
+        <span className="text-fg-muted">criação</span> do orçamento — quando ele entrou no funil. A{' '}
+        <span className="text-fg-muted">conversão</span> conta só o que foi decidido (aprovado ou
         recusado) — orçamentos em rascunho ou enviados ainda não pesam. O{' '}
         <span className="text-fg-muted">ticket médio</span> e os valores por canal usam o mesmo total
         (itens − desconto) que você vê ao montar o orçamento. Tudo nasce do que você já registra; o

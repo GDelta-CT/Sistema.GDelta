@@ -9,6 +9,8 @@ import {
   WarningOctagon,
   CheckCircle,
   Warning,
+  CloudWarning,
+  ArrowClockwise,
   type Icon,
 } from '@phosphor-icons/react';
 import { guardarSessao } from '@/lib/demo/session';
@@ -80,7 +82,7 @@ const CHIP_SEVERIDADE: Record<SeveridadeFaixa, { tone: ChipTone; icon: Icon; lab
 
 /* ─────────────────────────── Linha de uma faixa ──────────────────────────── */
 
-function LinhaFaixa({ faixa }: { faixa: FaixaResultado }) {
+function LinhaFaixa({ faixa, lado }: { faixa: FaixaResultado; lado: LadoAging }) {
   const sev = SEVERIDADE_FAIXA[faixa.faixa];
   const chip = CHIP_SEVERIDADE[sev];
   const pct = faixa.pctDoLado ?? 0;
@@ -120,7 +122,9 @@ function LinhaFaixa({ faixa }: { faixa: FaixaResultado }) {
       </div>
 
       <div className="mt-1.5 flex items-baseline justify-between gap-3 text-caption text-fg-subtle">
-        <span>{AJUDA_FAIXA[faixa.faixa]}</span>
+        {/* Ajuda POR LADO: receber = cobrar o cliente; pagar = priorizar/negociar
+            o pagamento (a dívida é da própria oficina — nunca "cobrar"). */}
+        <span>{AJUDA_FAIXA[lado][faixa.faixa]}</span>
         <span className="shrink-0 font-numeric tabular-nums">
           {faixa.pctDoLado === null ? '—' : fmtPct(faixa.pctDoLado)} ·{' '}
           {faixa.qtd} {faixa.qtd === 1 ? 'título' : 'títulos'}
@@ -238,7 +242,7 @@ function SecaoLado({ lado }: { lado: LadoResultado }) {
       {/* As 4 faixas de idade. */}
       <div className="divide-y divide-border/60">
         {lado.faixas.map((f) => (
-          <LinhaFaixa key={f.faixa} faixa={f} />
+          <LinhaFaixa key={f.faixa} faixa={f} lado={lado.lado} />
         ))}
       </div>
     </section>
@@ -250,7 +254,8 @@ function SecaoLado({ lado }: { lado: LadoResultado }) {
 export default function AgingPage() {
   const router = useRouter();
   const [estado, setEstado] = useState<Estado>('carregando');
-  // FAIL-SOFT: carregarAging nunca lança; guardamos a estrutura completa.
+  // FAIL-SOFT: carregarAging nunca lança; guardamos a estrutura completa. Num
+  // erro de rede/timeout vem erroTransitorio:true — a tela pede nova tentativa.
   const [aging, setAging] = useState<Aging | null>(null);
 
   const carregar = useCallback(async () => {
@@ -262,6 +267,12 @@ export default function AgingPage() {
   useEffect(() => {
     guardarSessao(router, () => carregar());
   }, [router, carregar]);
+
+  // Tentar de novo após um erro transitório: volta ao skeleton e relê a fonte.
+  const recarregar = useCallback(() => {
+    setEstado('carregando');
+    carregar();
+  }, [carregar]);
 
   if (estado === 'carregando' || !aging) {
     return <PainelSkeleton maxWidth="max-w-4xl" />;
@@ -282,7 +293,26 @@ export default function AgingPage() {
         acao={<VoltarPainel />}
       />
 
-      {aging.aguardandoDados ? (
+      {aging.erroTransitorio ? (
+        /* ERRO TRANSITÓRIO: a leitura falhou (timeout/rede) — o zero NÃO é
+           "sem títulos". Dizemos a verdade e oferecemos tentar de novo, em vez
+           de exibir um falso "ainda não há títulos". */
+        <EmptyState
+          icon={CloudWarning}
+          titulo="Não foi possível atualizar agora"
+          descricao="O aging não pôde ser carregado (conexão instável ou tempo esgotado). Isso não significa que não há títulos em aberto — é só uma falha temporária. Tente de novo."
+          acao={
+            <button
+              type="button"
+              onClick={recarregar}
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border bg-surface px-4 py-2 text-small font-medium text-fg transition-colors duration-150 ease-default hover:border-border-strong hover:text-fg"
+            >
+              <ArrowClockwise size={16} weight="bold" aria-hidden />
+              Tentar de novo
+            </button>
+          }
+        />
+      ) : aging.aguardandoDados ? (
         /* Estado vazio HONESTO: a fonte (v_aging) ainda não respondeu títulos. */
         <EmptyState
           icon={CalendarBlank}

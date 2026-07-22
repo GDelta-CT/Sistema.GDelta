@@ -81,8 +81,9 @@ export function calcularTotais(itens: LinhaCalc[], desconto = 0): Totais {
  * 0023) não estiver disponível. A tela passa o valor do tenant para
  * `avaliarPisoMargem`, sem mexer na lógica de cálculo da margem.
  *
- * 0.15 = 15%. Escolhido abaixo da "meta" de 20% (faixa de atenção do semáforo
- * `statusMargem`): entre o piso e a meta é atenção; abaixo do piso é perigo.
+ * 0.15 = 15%. O semáforo `statusMargem` aceita o MESMO piso como corte do
+ * "Lucrativo" (abaixo do piso nunca é lucrativo); telas que conhecem o piso do
+ * tenant passam o mesmo valor para os dois — semáforo e alerta nunca divergem.
  */
 export const PISO_MARGEM_PADRAO = 0.15;
 
@@ -194,6 +195,34 @@ export async function listarShareTokens(): Promise<Record<string, string>> {
   }
 }
 
+/**
+ * Revoga o link público de um orçamento gerando um NOVO share_token (o antigo
+ * passa a cair em "Orçamento não encontrado" na rota pública — link enviado por
+ * engano ou proposta desatualizada morre na hora). O UUID nasce no cliente
+ * (crypto.randomUUID) porque o PostgREST não executa gen_random_uuid() num
+ * UPDATE; o índice UNIQUE da 0021 continua garantindo unicidade no banco.
+ * Escrita comum sob a RLS da oficina (nada de definer). Devolve o novo token.
+ */
+export async function regenerarShareToken(id: string): Promise<FetchState<string>> {
+  if (DEMO) return { status: 'error', message: DEMO_ESCRITA };
+  try {
+    const novo = crypto.randomUUID();
+    const { data, error } = (await withTimeout(
+      getSupabase()
+        .from('orcamentos')
+        .update({ share_token: novo })
+        .eq('id', id)
+        .select('share_token')
+        .single()
+    )) as QueryResult<{ share_token: string }>;
+    if (error) return { status: 'error', message: traduzirErro(error.message) };
+    if (!data?.share_token) return { status: 'error', message: 'Falha ao gerar o novo link.' };
+    return { status: 'success', data: data.share_token };
+  } catch (e) {
+    return { status: 'error', message: e instanceof Error ? e.message : 'Erro desconhecido.' };
+  }
+}
+
 export type OrcamentoInput = {
   cliente_id?: string | null;
   veiculo_id?: string | null;
@@ -236,6 +265,86 @@ export type ItemInput = {
   custo_unitario: number;
   venda_unitaria: number;
 };
+
+/**
+ * Heurística string (mesmo espírito de `ehMigracaoAusente` em os-comercial.ts)
+ * para reconhecer o erro do PostgREST quando a RPC ainda não existe — ou seja,
+ * a migration 0031 não foi aplicada no ambiente. Cobre as variações conhecidas:
+ *  - PGRST202 ("Could not find the function public.criar_orcamento_com_itens …")
+ *  - "function … does not exist" (42883) / "schema cache"
+ */
+function ehRpcAusente(msg: string): boolean {
+  const m = msg.toLowerCase();
+  return (
+    m.includes('pgrst202') ||
+    m.includes('could not find the function') ||
+    m.includes('schema cache') ||
+    (m.includes('function') && m.includes('does not exist'))
+  );
+}
+
+/**
+ * Fallback em DUAS ETAPAS (o caminho antigo da tela), usado APENAS quando a
+ * RPC `criar_orcamento_com_itens` (migration 0031) ainda não existe no
+ * ambiente.
+ *
+ * RISCO DOCUMENTADO: este caminho NÃO é atômico. Se o insert dos itens falhar
+ * depois do cabeçalho, sobra um orçamento vazio de R$ 0 gravado — e um retry
+ * cria OUTRO cabeçalho (duplicação). É exatamente o bug que a 0031 elimina;
+ * o fallback existe só para a tela não regredir enquanto a migration não é
+ * aplicada. A mensagem de erro avisa que o orçamento ficou sem itens.
+ */
+async function criarEmDuasEtapas(input: OrcamentoInput, itens: ItemInput[]): Promise<FetchState<Orcamento>> {
+  const oc = await criarOrcamento(input);
+  if (oc.status !== 'success') return oc;
+  const it = await adicionarItens(oc.data.id, itens);
+  if (it.status !== 'success') {
+    return {
+      status: 'error',
+      message:
+        it.status === 'error'
+          ? `O orçamento foi criado, mas os itens não foram salvos (${it.message}) Ele aparece na lista com R$ 0; confira antes de tentar de novo para não duplicar.`
+          : 'O orçamento foi criado, mas os itens não foram salvos. Ele aparece na lista com R$ 0; confira antes de tentar de novo para não duplicar.',
+    };
+  }
+  return oc;
+}
+
+/**
+ * Cria orçamento + itens de forma ATÔMICA via RPC `criar_orcamento_com_itens`
+ * (migration 0031): cabeçalho e itens gravam na MESMA transação — ou entra
+ * tudo, ou nada (sem orçamento vazio de R$ 0, sem duplicar no retry).
+ *
+ * FAIL-SOFT: se a RPC ainda não existir (0031 não aplicada), cai no caminho
+ * antigo em duas etapas (`criarEmDuasEtapas`, risco documentado lá) — a tela
+ * continua funcionando, só sem a garantia de atomicidade.
+ */
+export async function criarOrcamentoComItens(input: OrcamentoInput, itens: ItemInput[]): Promise<FetchState<Orcamento>> {
+  if (DEMO) return { status: 'error', message: DEMO_ESCRITA };
+  const validos = itens.filter((i) => i.descricao.trim().length > 0);
+  if (validos.length === 0) return { status: 'error', message: 'Adicione ao menos um item com descrição.' };
+  try {
+    const { data, error } = (await withTimeout(
+      getSupabase().rpc('criar_orcamento_com_itens', {
+        p_cliente_id: input.cliente_id ?? null,
+        p_veiculo_id: input.veiculo_id ?? null,
+        p_desconto: input.desconto ?? 0,
+        p_observacoes: input.observacoes?.trim() || null,
+        p_itens: validos,
+      })
+    )) as QueryResult<Orcamento>;
+    if (error) {
+      if (ehRpcAusente(error.message)) return criarEmDuasEtapas(input, validos);
+      return { status: 'error', message: traduzirErro(error.message) };
+    }
+    if (!data) return { status: 'error', message: 'Falha ao criar o orçamento.' };
+    return { status: 'success', data };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'Erro desconhecido.';
+    if (ehRpcAusente(msg)) return criarEmDuasEtapas(input, validos);
+    return { status: 'error', message: msg };
+  }
+}
 
 export async function adicionarItens(orcamentoId: string, itens: ItemInput[]): Promise<FetchState<OrcamentoItem[]>> {
   const validos = itens.filter((i) => i.descricao.trim().length > 0);

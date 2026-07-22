@@ -27,9 +27,27 @@
 --    Expressão idêntica à atual, apenas com o SELECT embrulhando a função.
 -- ---------------------------------------------------------------------------
 
-alter policy oficina_self on public.oficinas
-  using (id = (((select auth.jwt()) ->> 'oficina_id'))::uuid)
-  with check (id = (((select auth.jwt()) ->> 'oficina_id'))::uuid);
+-- GUARDA DE REPLAY (2026-07-21): a 0023 DROPA a policy `oficina_self` e a
+-- substitui por `oficinas_select_self`/`oficinas_update_admin` — que já nascem
+-- com o (select auth.jwt()) otimizado. Num deploy DO ZERO (replay 0001→0027),
+-- esta linha rodava depois da 0023 e explodia com "policy oficina_self does
+-- not exist" (ALTER POLICY não tem IF EXISTS). O DO block só altera se a
+-- policy ainda existir (ambientes que aplicaram 0024 ANTES da 0023 — TESTE e
+-- PROD reais — já passaram por aqui; para eles é no-op de qualquer forma).
+do $guard$
+begin
+  if exists (
+    select 1 from pg_policies
+     where schemaname = 'public'
+       and tablename  = 'oficinas'
+       and policyname = 'oficina_self'
+  ) then
+    alter policy oficina_self on public.oficinas
+      using (id = (((select auth.jwt()) ->> 'oficina_id'))::uuid)
+      with check (id = (((select auth.jwt()) ->> 'oficina_id'))::uuid);
+  end if;
+end
+$guard$;
 
 alter policy user_oficinas_self on public.user_oficinas
   using (user_id = (select auth.uid()));

@@ -1,6 +1,8 @@
-<svg width="72" height="72" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
-  <rect width="72" height="72" rx="16" fill="#09732E"/>
-  <path d="M 16 50 A 20 20 0 0 1 56 50" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="6" stroke-linecap="round"/>
-  <path d="M 16 50 A 20 20 0 0 1 46 30" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
-  <path d="M 36 32 L 44 48 L 28 48 Z" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Eita Peças">
+  <rect width="64" height="64" rx="14" fill="#1C1F24"/>
+  <path d="M11.600 45L11.600 17L31.840 17L31.840 21.600L17.040 21.600L17.040 28.680L30.680 28.680L30.680 33.200L17.040 33.200L17.040 40.400L31.840 40.400L31.840 45" fill="#F4F2EE"/>
+  <polygon points="43.5,10 50,14 50,22 43.5,26 37,22 37,14" fill="#D98B2A"/>
+  <circle cx="43.5" cy="18" r="2.6" fill="#1C1F24"/>
+  <rect x="40" y="27" width="7" height="15" rx="2" fill="#D98B2A"/>
+  <rect x="40" y="46" width="7" height="7" rx="1.6" fill="#D98B2A"/>
 </svg>

@@ -126,7 +126,8 @@ function ehMigracaoAusente(msg: string): boolean {
     (m.includes('function') && m.includes('does not exist')) ||
     (m.includes('relation') && m.includes('does not exist')) ||
     m.includes('orcamento_publico') ||
-    m.includes('aprovar_orcamento_publico')
+    m.includes('aprovar_orcamento_publico') ||
+    m.includes('recusar_orcamento_publico')
   );
 }
 
@@ -328,6 +329,66 @@ export async function aprovarOrcamentoPublico(token: string): Promise<AprovacaoR
     }
     // SEM erro: o desfecho REAL está no status devolvido — não presuma sucesso.
     return interpretarStatusAprovacao(data);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'Erro desconhecido.';
+    if (ehMigracaoAusente(msg)) return { status: 'indisponivel', message: PROPOSTA_RPC_INDISPONIVEL };
+    return { status: 'error', message: traduzirErroPublico(msg) };
+  }
+}
+
+/**
+ * Interpreta o RETORNO da RPC `recusar_orcamento_publico` (0028) — espelho da
+ * aprovação, com a mesma disciplina: NUNCA presumir sucesso sem inspecionar o
+ * status devolvido.
+ *   • `null`       → token inexistente/revogado.
+ *   • `'recusado'` → recusado agora OU já estava recusado (idempotente).
+ *   • `'aprovado'` → já aprovado; decisão final não reabre.
+ *   • `'rascunho'`/`'enviado'` → transição bloqueada (rascunho não é decidível
+ *     de fora); devolvemos erro honesto pedindo contato com a oficina.
+ */
+function interpretarStatusRecusa(data: unknown): AprovacaoResultado {
+  const bruto = Array.isArray(data) ? data[0] : data;
+  const status = typeof bruto === 'string' ? bruto.trim().toLowerCase() : null;
+  if (status == null || status.length === 0) return { status: 'nao_encontrado' };
+  if (status === 'recusado') return { status: 'success' };
+  if (status === 'aprovado') return { status: 'ja_decidido', statusAtual: 'aprovado' };
+  return {
+    status: 'error',
+    message: 'Não foi possível registrar a recusa agora. Tente de novo em instantes.',
+  };
+}
+
+/**
+ * Recusa a proposta pelo cliente (token = credencial). A RPC do banco (0028)
+ * marca 'recusado' SÓ para proposta ENVIADA; estados finais são imutáveis.
+ * FAIL-SOFT em todos os desfechos, como a aprovação.
+ */
+export async function recusarOrcamentoPublico(token: string): Promise<AprovacaoResultado> {
+  const p_token = (token ?? '').trim();
+  if (!p_token) return { status: 'nao_encontrado' };
+  if (DEMO) {
+    const { PROPOSTAS_PUBLICAS_DEMO } = await import('@/lib/demo/dataset');
+    const proposta = PROPOSTAS_PUBLICAS_DEMO[p_token];
+    if (!proposta) return { status: 'nao_encontrado' };
+    if (proposta.status === 'aprovado') {
+      return { status: 'ja_decidido', statusAtual: 'aprovado' };
+    }
+    // A tela atualiza o estado local; o dataset segue imutável (modo demo).
+    return { status: 'success' };
+  }
+  try {
+    const { data, error } = (await withTimeout(
+      getSupabase().rpc('recusar_orcamento_publico', { p_token })
+    )) as QueryResult<unknown>;
+
+    if (error) {
+      if (ehMigracaoAusente(error.message)) {
+        return { status: 'indisponivel', message: PROPOSTA_RPC_INDISPONIVEL };
+      }
+      if (ehNaoEncontrado(error.message)) return { status: 'nao_encontrado' };
+      return { status: 'error', message: traduzirErroPublico(error.message) };
+    }
+    return interpretarStatusRecusa(data);
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Erro desconhecido.';
     if (ehMigracaoAusente(msg)) return { status: 'indisponivel', message: PROPOSTA_RPC_INDISPONIVEL };

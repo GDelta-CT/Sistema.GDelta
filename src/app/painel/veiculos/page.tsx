@@ -20,7 +20,7 @@ import {
   fipeBuscarValor,
   type FipeItem,
 } from '@/lib/fipe';
-import { Car, Sparkle, User, WarningCircle, MagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowClockwise, Car, Sparkle, User, WarningCircle, MagnifyingGlass } from '@phosphor-icons/react';
 import { PainelSkeleton } from '@/components/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
@@ -36,6 +36,11 @@ export default function VeiculosPage() {
   const [veiculos, setVeiculos] = useState<VeiculoComCliente[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [erro, setErro] = useState<string | null>(null);
+  // Leitura honesta dos clientes: erro na carga ≠ "nenhum cliente". Sem a lista,
+  // o select "Dono do carro" fica vazio e cadastrar veículo vira impossível —
+  // então avisamos e oferecemos "Tentar de novo".
+  const [erroClientes, setErroClientes] = useState<string | null>(null);
+  const [recarregandoClientes, setRecarregandoClientes] = useState(false);
 
   // campos do veículo
   const [placa, setPlaca] = useState('');
@@ -63,14 +68,33 @@ export default function VeiculosPage() {
   const [selModelo, setSelModelo] = useState('');
   const [fipeMsg, setFipeMsg] = useState<string | null>(null);
 
+  // Carrega só a lista de clientes, distinguindo os três casos: sucesso, vazio
+  // real (lista limpa, sem aviso) e ERRO (aviso honesto + "Tentar de novo").
+  const carregarClientes = useCallback(async () => {
+    const rc = await listarClientes();
+    if (rc.status === 'error') {
+      setClientes([]);
+      setErroClientes(rc.message);
+    } else {
+      setClientes(rc.status === 'success' ? rc.data : []);
+      setErroClientes(null);
+    }
+  }, []);
+
   const carregar = useCallback(async () => {
-    const [rv, rc] = await Promise.all([listarVeiculos(), listarClientes()]);
+    const [rv] = await Promise.all([listarVeiculos(), carregarClientes()]);
     if (rv.status === 'success') setVeiculos(rv.data);
     else if (rv.status === 'empty') setVeiculos([]);
     else setErro(rv.message);
-    setClientes(rc.status === 'success' ? rc.data : []);
     setEstado('pronto');
-  }, []);
+  }, [carregarClientes]);
+
+  async function tentarClientesDeNovo() {
+    if (recarregandoClientes) return;
+    setRecarregandoClientes(true);
+    await carregarClientes();
+    setRecarregandoClientes(false);
+  }
 
   useEffect(() => {
     guardarSessao(router, () => {
@@ -268,6 +292,29 @@ export default function VeiculosPage() {
                 ))}
               </select>
             </div>
+            {erroClientes && (
+              <div
+                role="alert"
+                className="mt-2 space-y-2 rounded-control border border-danger/30 bg-danger-tint px-3 py-2.5"
+              >
+                <p className="flex items-start gap-2 text-caption text-danger">
+                  <WarningCircle size={16} weight="fill" aria-hidden className="mt-0.5 shrink-0" />
+                  <span>
+                    Não foi possível carregar a lista de clientes ({erroClientes}) — sem ela não dá para
+                    escolher o dono do carro nem cadastrar o veículo.
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={tentarClientesDeNovo}
+                  disabled={recarregandoClientes}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-danger/40 bg-surface px-3 py-2 text-small font-medium text-danger transition-colors hover:bg-danger-tint disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <ArrowClockwise size={16} weight="bold" aria-hidden />
+                  {recarregandoClientes ? 'Carregando…' : 'Tentar de novo'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -355,7 +402,14 @@ export default function VeiculosPage() {
               min="0"
               step="0.01"
               value={fipeValor ?? ''}
-              onChange={(e) => setFipeValor(e.target.value ? Number(e.target.value) || null : null)}
+              onChange={(e) => {
+                // Zero é valor VÁLIDO (carro sem valor de tabela ≠ campo vazio):
+                // string vazia limpa o campo; qualquer número finito (incluindo 0) fica.
+                const texto = e.target.value;
+                if (texto === '') { setFipeValor(null); return; }
+                const n = Number(texto);
+                setFipeValor(Number.isFinite(n) ? n : null);
+              }}
               placeholder="0,00"
               aria-label="Valor FIPE em reais"
               className={`${input} font-numeric`}

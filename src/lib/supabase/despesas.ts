@@ -26,6 +26,7 @@
 
 import { getSupabase } from './client';
 import { DEMO } from '@/lib/demo/mode';
+import { intervaloDoPeriodo, type Periodo } from '@/lib/periodo';
 
 /* ─────────────────────────── Identidade ──────────────────────────── */
 
@@ -164,15 +165,21 @@ const COLS_DESPESAS =
 type LeituraDespesas = { rows: DespesaRow[]; aguardandoDados: boolean };
 
 /**
- * Lê a tabela `despesas`. FAIL-SOFT: qualquer erro (relação inexistente, token
- * ausente, RLS, timeout) NÃO lança — devolve linhas vazias com
- * `aguardandoDados: true`, para a tela renderizar o estado honesto.
+ * Lê a tabela `despesas` com o recorte de PERÍODO aplicado na query (filtro
+ * por `data_competencia`, a data que a DRE usa — competência, não caixa).
+ * FAIL-SOFT: qualquer erro (relação inexistente, token ausente, RLS, timeout)
+ * NÃO lança — devolve linhas vazias com `aguardandoDados: true`, para a tela
+ * renderizar o estado honesto.
  */
-async function lerDespesas(): Promise<LeituraDespesas> {
+async function lerDespesas(periodo: Periodo): Promise<LeituraDespesas> {
   try {
-    const { data, error } = (await withTimeout(
-      getSupabase().from('despesas').select(COLS_DESPESAS)
-    )) as QueryResult<DespesaRow[]>;
+    let q = getSupabase().from('despesas').select(COLS_DESPESAS);
+    if (periodo !== 'tudo') {
+      const { de, ate } = intervaloDoPeriodo(periodo);
+      if (de) q = q.gte('data_competencia', de);
+      if (ate) q = q.lte('data_competencia', ate);
+    }
+    const { data, error } = (await withTimeout(q)) as QueryResult<DespesaRow[]>;
     // Erro de leitura (mais provável: tabela ainda não criada no TEST) → aguardando.
     if (error) return { rows: [], aguardandoDados: true };
     // Sem erro e sem dados = tabela existe, porém vazia (não é "aguardando").
@@ -288,21 +295,34 @@ function montarResumo(despesas: Despesa[]): ResumoDespesas {
   };
 }
 
+/** Filtro de período em memória (usado no DEMO, que não passa pelo banco). */
+function dentroDoPeriodo(iso: string, periodo: Periodo): boolean {
+  if (periodo === 'tudo') return true;
+  const { de, ate } = intervaloDoPeriodo(periodo);
+  return (de === null || iso >= de) && (ate === null || iso <= ate);
+}
+
 /**
- * Carrega o resumo de despesas (lista + totais por tipo + por categoria).
+ * Carrega o resumo de despesas do PERÍODO selecionado (default: tudo — as
+ * telas passam o recorte das pills; a DRE tem leitura própria via view).
  * FAIL-SOFT TOTAL: jamais lança. Se a tabela ainda não existe no TEST, devolve
  * um resumo vazio com `aguardandoDados: true` (a tela orienta aplicar a 0019).
  *
  * Sempre devolve a estrutura completa, para a tela renderizar em qualquer
  * cenário (banco vazio, sem token, tabela ausente).
  */
-export async function carregarDespesas(): Promise<ResumoDespesas> {
-  // MODO DEMO: resumo de despesas (fixas/variáveis/categorias) do dataset.
+export async function carregarDespesas(periodo: Periodo = 'tudo'): Promise<ResumoDespesas> {
+  // MODO DEMO: mesmas despesas do dataset, com o MESMO recorte de período
+  // aplicado em memória (sem inventar dados novos — só filtra o que existe).
   if (DEMO) {
     const { DESPESAS_RESUMO_DEMO } = await import('@/lib/demo/dataset');
-    return DESPESAS_RESUMO_DEMO;
+    const filtradas = DESPESAS_RESUMO_DEMO.despesas.filter((d) =>
+      dentroDoPeriodo(d.data_competencia, periodo)
+    );
+    if (filtradas.length === 0) return resumoVazio(false);
+    return montarResumo(filtradas);
   }
-  const { rows, aguardandoDados } = await lerDespesas();
+  const { rows, aguardandoDados } = await lerDespesas(periodo);
   if (aguardandoDados) return resumoVazio(true);
   if (rows.length === 0) return resumoVazio(false);
   return montarResumo(rows.map(normalizar));

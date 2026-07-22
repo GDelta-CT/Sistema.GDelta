@@ -4,6 +4,15 @@ Sistema de engenharia portável e agnóstico de framework. Cai em qualquer proje
 
 Este é o manual neutro: vale para QUALQUER agente de IA via CLI (Claude Code, Codex CLI, Antigravity, Hermes, OpenClaw, Gemini CLI, e afins). O conhecimento profundo vive em `.claude/skills/<skill>/SKILL.md` (markdown puro, portável). As especificidades do Claude Code (slash commands) estão em `CLAUDE.md`.
 
+## Barreira de escopo do GDelta
+
+- Trabalhe somente em `C:\Users\Eliel\dev\Sistema-GDelta` para tarefas do Sistema GDelta.
+- Supabase TEST permitido: `zivdqykrppatcgdezvqu`. Supabase PROD: `oycgiebdeoffjbcqycef`, somente com autorização explícita do fundador.
+- O MCP rotineiro deve usar o TEST com `project_ref` e `read_only=true`. Antes de qualquer escrita, confira o ref novamente.
+- Totem GDelta e Eita Peças são produtos/projetos separados. Não editar, migrar, excluir, renomear nem consultar seus repositórios ou bancos a partir deste projeto.
+- A integração Sistema ↔ Totem é feita por contrato versionado de dados/API; não por acesso acidental ao banco ou ao repositório do outro produto.
+- A fonte detalhada de verdade de produto, segurança e ambientes é `CLAUDE.md`.
+
 ## Princípios de engenharia (não-negociáveis)
 
 Quatro regras destiladas das observações de Andrej Karpathy sobre os erros recorrentes de LLMs ao programar. Valem antes de qualquer linha de código.

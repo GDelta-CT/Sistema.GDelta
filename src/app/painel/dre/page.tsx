@@ -9,6 +9,8 @@ import { PageHeader } from '@/components/ui/page-header';
 import { VoltarPainel } from '@/components/ui/voltar-painel';
 import { StatusChip } from '@/components/ui/status-chip';
 import { Medidor } from '@/components/ui/medidor';
+import { SeletorPeriodo } from '@/components/ui/seletor-periodo';
+import { FRASE_PERIODO, type Periodo } from '@/lib/periodo';
 import { statusMargem, type ChipTone } from '@/lib/status';
 import {
   carregarDre,
@@ -162,16 +164,25 @@ export default function DrePage() {
   const [estado, setEstado] = useState<Estado>('carregando');
   // FAIL-SOFT: carregarDre nunca lança; guardamos a DRE completa.
   const [dre, setDre] = useState<Dre | null>(null);
+  // Período das pills (default: Este mês — a DRE é, antes de tudo, "do mês").
+  const [periodo, setPeriodo] = useState<Periodo>('mes_atual');
 
-  const carregar = useCallback(async () => {
-    const dados = await carregarDre();
+  const carregar = useCallback(async (p: Periodo) => {
+    const dados = await carregarDre(p);
     setDre(dados);
     setEstado('pronto');
   }, []);
 
+  // Guard de sessão + recarga a cada troca de período.
   useEffect(() => {
-    guardarSessao(router, () => carregar());
-  }, [router, carregar]);
+    guardarSessao(router, () => carregar(periodo));
+  }, [router, carregar, periodo]);
+
+  // Troca o período: volta ao skeleton e recarrega a DRE do novo recorte.
+  const trocarPeriodo = useCallback((p: Periodo) => {
+    setEstado('carregando');
+    setPeriodo(p);
+  }, []);
 
   if (estado === 'carregando' || !dre) {
     return <PainelSkeleton maxWidth="max-w-7xl" />;
@@ -217,9 +228,23 @@ export default function DrePage() {
       <PageHeader
         overline="Eita Gestão · DRE"
         titulo="Demonstração de resultado"
-        descricao="A DRE em estrutura contábil-padrão — da receita das suas OS ao resultado líquido, com análise vertical e os derivados de gestão."
+        descricao={`A DRE em estrutura contábil-padrão — da receita das suas OS ao resultado líquido, com análise vertical e os derivados de gestão. Recorte: ${FRASE_PERIODO[periodo]}.`}
         acao={<VoltarPainel />}
       />
+
+      {/* Período do recorte: mesmas pills das telas Despesas e Comercial. */}
+      <SeletorPeriodo periodo={periodo} aoTrocar={trocarPeriodo} className={periodo === 'ultimos_90' ? 'mb-2' : 'mb-6'} />
+      {/* Honestidade do bucket (achado M1 da revisão): a linha de despesas da
+          DRE agrega por COMPETÊNCIA MENSAL (v_dre_despesas); no recorte "90
+          dias" entram os meses INTEIROS que tocam a janela — pode divergir da
+          tela Despesas, que corta dia a dia. Avisar em vez de deixar o dono
+          descobrir comparando as duas telas. */}
+      {periodo === 'ultimos_90' && (
+        <p className="mb-6 max-w-prose text-caption text-fg-subtle">
+          No recorte de 90 dias, as despesas entram por competência mensal — os meses inteiros que
+          tocam a janela. O total pode diferir da tela Despesas, que corta dia a dia.
+        </p>
+      )}
 
       {/* Layout assimétrico (mesmo padrão da tela Financeiro): as linhas
           contábeis vivem na coluna larga; o resultado-herói, a margem e os
@@ -372,6 +397,7 @@ export default function DrePage() {
             <span className="text-small text-fg-subtle">
               <span className="font-numeric font-semibold text-fg-muted">{dre.qtdOs}</span>{' '}
               {dre.qtdOs === 1 ? 'OS concluída/entregue' : 'OS concluídas/entregues'} ·{' '}
+              {FRASE_PERIODO[periodo]} ·{' '}
               {dre.baseAv === null
                 ? 'sem base de AV'
                 : `base de AV ${fmtMoeda(dre.baseAv)}`}
@@ -402,15 +428,15 @@ export default function DrePage() {
 
       {/* Honestidade de medição — na língua do dono, sem jargão de infra. */}
       <p className="mt-8 text-caption leading-relaxed text-fg-subtle">
-        A DRE conta apenas a{' '}
+        A DRE mostra o período selecionado ({FRASE_PERIODO[periodo]}) e conta apenas a{' '}
         <span className="text-fg-muted">receita de OS concluídas e entregues</span> (receita
         reconhecida) — OS abertas ou em produção ainda não geraram receita realizável e ficam de
-        fora. A receita bruta, o custo de peças, o custo de tintas/insumos e o lucro bruto parcial
-        nascem do que você já registra nessas OS. Deduções (ISS), mão-de-obra direta (folha),
-        despesas operacionais e impostos ficam{' '}
-        <span className="text-fg-muted">aguardando dados</span> e entram sozinhos quando esses
-        lançamentos começarem a existir no sistema — a DRE fecha sem mudar a tela. A análise
-        vertical usa a receita bruta como base enquanto as deduções não entram.
+        fora. A receita bruta, o custo de peças, o custo de tintas/insumos, o lucro bruto parcial e
+        as <span className="text-fg-muted">despesas operacionais</span> (do módulo Despesas, por
+        competência) nascem do que você já registra. Deduções (ISS), mão-de-obra direta (folha) e
+        impostos ficam <span className="text-fg-muted">aguardando dados</span> e entram sozinhos
+        quando esses lançamentos começarem a existir no sistema — a DRE fecha sem mudar a tela. A
+        análise vertical usa a receita bruta como base enquanto as deduções não entram.
       </p>
     </main>
   );

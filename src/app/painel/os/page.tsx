@@ -12,6 +12,7 @@ import {
   CheckCircle,
   ArrowsClockwise,
   Receipt,
+  HandCoins,
 } from '@phosphor-icons/react';
 import { DEMO } from '@/lib/demo/mode';
 import { guardarSessao, obterSessao } from '@/lib/demo/session';
@@ -27,6 +28,10 @@ import {
   getNotasPorOs,
   type NotaFiscal,
 } from '@/lib/supabase/notas';
+import {
+  gerarRecebivelDaOs,
+  indexarRecebiveisPorOs,
+} from '@/lib/supabase/contas-receber';
 import { PainelSkeleton } from '@/components/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
@@ -90,6 +95,13 @@ export default function OsComercialPage() {
   const [consultandoNotaId, setConsultandoNotaId] = useState<string | null>(null);
   // Aviso honesto por OS após emitir/consultar (sucesso · pendente · erro).
   const [avisoEmissao, setAvisoEmissao] = useState<Record<string, AvisoOs>>({});
+  // Recebíveis já gerados de OS, indexados por os_comercial_id. FAIL-SOFT:
+  // `null` = leitura falhou → o botão "Gerar recebível" some em silêncio (nunca
+  // oferece gerar em dobro sem saber o estado).
+  const [recebiveisOs, setRecebiveisOs] = useState<Record<string, true> | null>(null);
+  const [gerandoRecebivelId, setGerandoRecebivelId] = useState<string | null>(null);
+  // Aviso do recebível por OS (separado do fiscal): sucesso ganha link p/ tela.
+  const [avisoRecebivel, setAvisoRecebivel] = useState<Record<string, AvisoOs & { verReceber?: boolean }>>({});
 
   // Busca as notas de cada OS para o chip de status fiscal. Degrada em silêncio
   // se a camada de notas estiver indisponível (tabela pré-migration): sem crash.
@@ -115,7 +127,13 @@ export default function OsComercialPage() {
 
   const carregar = useCallback(async () => {
     setErro(null);
-    const [ro, rp] = await Promise.all([listarOsComercial(), listarPatio()]);
+    const [ro, rp, mapaRecebiveis] = await Promise.all([
+      listarOsComercial(),
+      listarPatio(),
+      // Fail-soft: null quando a leitura falha (o botão fica escondido).
+      indexarRecebiveisPorOs(),
+    ]);
+    setRecebiveisOs(mapaRecebiveis);
     const lista = ro.status === 'success' ? ro.data : [];
     if (ro.status === 'success') setOss(ro.data);
     else if (ro.status === 'empty') setOss([]);
@@ -248,6 +266,41 @@ export default function OsComercialPage() {
     }
   }
 
+  /**
+   * Gerar recebível — cria o TÍTULO financeiro da OS entregue (origem='os',
+   * valor = valor aprovado, vencimento hoje+30d). A seguradora paga a 30-60
+   * dias — o recebível é o que segura o fluxo de caixa. Só aparece para OS
+   * entregue que ainda não tem recebível (índice por os_comercial_id).
+   */
+  async function gerarRecebivel(os: OsComercialComRefs) {
+    // Guarda global: uma geração por vez — cliques rápidos em DUAS OS
+    // diferentes disparariam escritas concorrentes (achado B2 da revisão).
+    if (gerandoRecebivelId) return;
+    setGerandoRecebivelId(os.id);
+    setAvisoRecebivel((m) => {
+      const { [os.id]: _omit, ...resto } = m;
+      void _omit;
+      return resto;
+    });
+    const r = await gerarRecebivelDaOs(os);
+    if (r.status === 'success') {
+      // Esconde o botão desta OS na hora (o título acabou de nascer).
+      setRecebiveisOs((mapa) => (mapa ? { ...mapa, [os.id]: true } : mapa));
+      setAvisoRecebivel((m) => ({
+        ...m,
+        [os.id]: {
+          tom: 'sucesso',
+          texto: `Recebível gerado — vence em 30 dias (${fmt(Number(os.valor_orcamento))}).`,
+          verReceber: true,
+        },
+      }));
+    } else {
+      const msg = r.status === 'error' ? r.message : 'O recebível não foi gerado. Tente de novo.';
+      setAvisoRecebivel((m) => ({ ...m, [os.id]: { tom: DEMO ? 'aviso' : 'erro', texto: msg } }));
+    }
+    setGerandoRecebivelId(null);
+  }
+
   if (estado === 'carregando') {
     return <PainelSkeleton maxWidth="max-w-3xl" />;
   }
@@ -305,6 +358,12 @@ export default function OsComercialPage() {
               const nota = notasPorOs[os.id]?.[0];
               const aviso = avisoEmissao[os.id];
               const emitindo = emitindoId === os.id;
+              const avisoRec = avisoRecebivel[os.id];
+              const gerandoRec = gerandoRecebivelId === os.id;
+              // Só OS ENTREGUE sem recebível gerado; se a leitura do índice
+              // falhou (null), o botão some em silêncio (fail-soft).
+              const mostrarGerarRecebivel =
+                os.status === 'entregue' && recebiveisOs !== null && !recebiveisOs[os.id];
               return (
                 <li
                   key={os.id}
@@ -400,6 +459,20 @@ export default function OsComercialPage() {
                         <Receipt size={16} weight="bold" aria-hidden />
                         {emitindo ? 'Emitindo…' : 'Emitir NFS-e'}
                       </button>
+                      {/* Gerar recebível — só OS entregue sem título financeiro.
+                          A seguradora paga a 30-60 dias — o recebível é o que
+                          segura o teu fluxo de caixa. */}
+                      {mostrarGerarRecebivel && (
+                        <button
+                          type="button"
+                          onClick={() => gerarRecebivel(os)}
+                          disabled={gerandoRec}
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border px-3 py-2 text-small font-medium text-fg-muted transition-colors duration-150 ease-default hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border disabled:hover:text-fg-muted"
+                        >
+                          <HandCoins size={16} weight="bold" aria-hidden />
+                          {gerandoRec ? 'Gerando…' : 'Gerar recebível'}
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -415,6 +488,26 @@ export default function OsComercialPage() {
                         <WarningCircle size={15} weight="fill" aria-hidden className="shrink-0" />
                       )}
                       {aviso.texto}
+                    </p>
+                  )}
+
+                  {/* Aviso do recebível — no sucesso, link direto para A receber. */}
+                  {avisoRec && (
+                    <p
+                      role={avisoRec.tom === 'erro' ? 'alert' : 'status'}
+                      className={`flex flex-wrap items-center gap-2 rounded-control border px-3 py-2 text-caption ${avisoClasse[avisoRec.tom]}`}
+                    >
+                      {avisoRec.tom === 'sucesso' ? (
+                        <CheckCircle size={15} weight="fill" aria-hidden className="shrink-0" />
+                      ) : (
+                        <WarningCircle size={15} weight="fill" aria-hidden className="shrink-0" />
+                      )}
+                      {avisoRec.texto}
+                      {avisoRec.verReceber && (
+                        <Link href="/painel/receber" className="font-medium underline underline-offset-2">
+                          Ver em A receber
+                        </Link>
+                      )}
                     </p>
                   )}
                 </li>
